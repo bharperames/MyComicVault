@@ -1,0 +1,514 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="My comics">
+<meta name="robots" content="noindex">
+<title>My comics</title>
+<style>
+/* Every text pair clears 7:1 in both themes. */
+:root { --bg: #f4f1ea; --surface: #fffdf8; --text: #1d1b18; --note: #45413a; --border: #ddd7ca; --well: #e8e3d8;
+  --accent: #174a8c; --ok: #185c2d; --on-ok: #ffffff; --field: #ffffff; --field-edge: #7d7666; color-scheme: light; }
+@media (prefers-color-scheme: dark) { :root { --bg: #111316; --surface: #1a1d22; --text: #ece8e1; --note: #c4beb3; --border: #33373f;
+  --well: #25282e; --accent: #9cc3ff; --ok: #185c2d; --on-ok: #ffffff; --field: #0e1013; --field-edge: #7a818e; color-scheme: dark; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; -webkit-text-size-adjust: 100%; }
+header { position: sticky; top: 0; z-index: 2; background: var(--bg); padding: calc(10px + env(safe-area-inset-top)) 16px 10px; border-bottom: 1px solid var(--border); }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 11em); gap: 8px; }
+/* Safari ignores padding on its own menu style, so the menu draws itself: the search box's size, a chevron in the text color. */
+select { font: inherit; font-size: 17px; line-height: 1.45; padding: 10px 34px 10px 12px; border-radius: 10px; border: 1px solid var(--field-edge); color: var(--text); min-width: 0; width: 100%;
+  -webkit-appearance: none; appearance: none; background-color: var(--field);
+  background-image: linear-gradient(45deg, transparent 50%, var(--text) 50%), linear-gradient(135deg, var(--text) 50%, transparent 50%);
+  background-position: calc(100% - 20px) 55%, calc(100% - 14px) 55%; background-size: 6px 6px; background-repeat: no-repeat; }
+@media (max-width: 420px) { .row { grid-template-columns: 1fr; } }
+input { width: 100%; font: inherit; font-size: 17px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--field-edge); background: var(--field); color: var(--text); }
+input::placeholder { color: var(--note); opacity: 1; }
+.count { font-size: 14px; color: var(--note); margin-top: 6px; }
+main { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 14px; padding: 14px 16px calc(24px + env(safe-area-inset-bottom)); max-width: 1200px; margin: 0 auto; }
+.b { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.b a { display: block; }
+.b img, .none { width: 100%; aspect-ratio: 3 / 4; object-fit: contain; background: var(--well); border-radius: 6px; display: block; }
+.none { display: flex; align-items: center; justify-content: center; font-size: 14px; }
+.t { font-weight: 700; font-size: 15px; overflow-wrap: anywhere; }
+.m { font-size: 14px; color: var(--note); }
+.g { align-self: flex-start; font-size: 14px; font-weight: 700; padding: 1px 8px; border-radius: 6px; background: var(--ok); color: var(--on-ok); font-variant-numeric: tabular-nums; }
+.g.no { background: var(--well); color: var(--text); font-weight: 600; }
+.v { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 2px; }
+.v span { background: var(--well); border-radius: 6px; padding: 2px 6px; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.v small { display: block; font-size: 12px; font-weight: 600; color: var(--note); text-transform: uppercase; letter-spacing: .04em; }
+.empty { grid-column: 1 / -1; text-align: center; padding: 40px 0; }
+.b { content-visibility: auto; contain-intrinsic-size: auto 340px; }
+/* A missing issue: the catalog's scan, never mistaken for my copy. */
+.b.miss { border: 2px dashed var(--note); background: var(--bg); }
+.b .buy { font-size: 14px; font-weight: 700; color: var(--accent); text-decoration: underline; padding: 4px 0 0; margin-top: auto; }
+.g.gone { background: var(--well); color: var(--text); border: 1px solid var(--note); }
+.scanlink[hidden] { display: none; }
+.scanlink { display: block; text-align: center; padding: 9px; border-radius: 10px; background: var(--accent); color: var(--bg); font-weight: 700; text-decoration: none; }
+/* The scan and the minimum grade side by side, half the width each; the grade applies to Have and Missing alike. */
+.tools { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.tools .scanlink[hidden] + .gpick { grid-column: 1 / -1; }
+select.gpick { font-size: 16px; font-weight: 600; padding-top: 8px; padding-bottom: 8px; }   /* the series menu's look, its arrow too */
+select.gpick.on { border: 2px solid var(--accent); }              /* a grade picked: outlined, not filled like the scan button */
+.modes { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-top: 8px; align-items: stretch; }
+.bestbtn { font: inherit; font-size: 16px; font-weight: 600; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--field-edge); background: var(--field); color: var(--text); cursor: pointer; }
+.bestbtn[aria-pressed="true"] { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+/* How many copies: on the cover, in "Best copy" view. */
+.b .img { position: relative; display: block; }
+.copies { position: absolute; top: 6px; right: 6px; padding: 2px 8px; border-radius: 6px; background: var(--ok); color: var(--on-ok); font-size: 14px; font-weight: 800; display: none; }
+body.best-only .copies { display: block; }
+body.best-only .copies[hidden] { display: none; }        /* one copy counted at this grade: no badge */
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--field-edge); border-radius: 10px; overflow: hidden; }
+.seg button { font: inherit; font-size: 16px; font-weight: 600; padding: 8px 0; border: 0; background: var(--field); color: var(--text); cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--field-edge); }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--bg); }
+.bestbtn.go { background: var(--ok); color: var(--on-ok); border-color: var(--ok); margin-top: 10px; }   /* the way to what you searched for */
+.g.low { background: var(--well); color: var(--text); border: 1px dashed var(--note); }
+footer .ver { display: block; margin-top: 6px; }
+footer { text-align: center; font-size: 14px; color: var(--note); padding: 0 16px 24px; }
+/* Connecting to my vault (vault.js): the panel and the page before a collection is connected. */
+.vault-connect { max-width: min(30em, calc(100vw - 32px)); border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text); padding: 18px; }
+.vault-connect::backdrop { background: rgba(0, 0, 0, .55); }
+.vault-connect h2 { margin: 0 0 8px; font-size: 20px; }
+.vault-connect textarea { display: block; width: 100%; margin-top: 4px; font: 14px ui-monospace, monospace; background: var(--field); color: var(--text); border: 1px solid var(--field-edge); border-radius: 8px; padding: 8px; }
+.vault-connect video { width: 100%; border-radius: 10px; background: #000; }
+.vault-connect button, .vault-empty button { font: inherit; font-weight: 600; padding: 8px 16px; border-radius: 999px; border: 1px solid var(--field-edge); background: var(--surface); color: var(--text); }
+.vault-connect .vc-use, .vault-connect .vc-scan, #connect { background: var(--ok); color: var(--on-ok); border-color: var(--ok); }
+.vc-row { display: flex; gap: 10px; justify-content: flex-end; } .vc-msg:empty { display: none; }
+.vault-empty { max-width: 34em; margin: 32px auto; padding: 0 16px; }
+.vault-note { font-weight: 400; }
+.countrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .countrow .count { min-width: 0; }
+#settings { flex: none; font: inherit; font-size: 14px; font-weight: 600; min-height: 44px; margin: 0 -8px -8px 0; padding: 0 8px; border: 0; background: none; color: var(--accent); cursor: pointer; }
+#settings[hidden] { display: none; }
+.set-list { margin: 0 0 14px; } .set-list div { padding: 9px 0; border-bottom: 1px solid var(--border); }
+.set-list dt { font-size: 14px; color: var(--note); } .set-list dd { margin: 0; font-weight: 600; }
+.vault-connect .set-acts { display: grid; gap: 8px; } .vault-connect .set-acts button { min-height: 44px; } .vault-connect .set-sync { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+.linkish { font: inherit; background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; }
+/* The cover viewer: on the page, so a Home Screen icon (no Back button) never leaves it. */
+.view { position: fixed; inset: 0; z-index: 10; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.view[hidden] { display: none; }
+.view { touch-action: none; }          /* the viewer zooms and pans the cover itself; the page never zooms */
+.view img { max-width: 100%; max-height: calc(100% - 56px); object-fit: contain; transform-origin: 50% 50%; will-change: transform; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.view .cap { color: #fff; font-size: 15px; padding: 8px 16px; text-align: center; }
+.view .x { position: absolute; top: calc(10px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right)); width: 48px; height: 48px;
+  border-radius: 50%; border: 2px solid #fff; background: rgba(0, 0, 0, .7); color: #fff; font: 700 24px/1 -apple-system, sans-serif; cursor: pointer; }
+.view .x:focus-visible { outline: 3px solid #9cc3ff; outline-offset: 2px; }
+.view .buy { color: #9cc3ff; font-size: 15px; font-weight: 700; padding: 4px 16px 10px; text-decoration: underline; }
+.view .buy[hidden] { display: none; }
+.view .buy:focus-visible { outline: 3px solid #9cc3ff; outline-offset: 2px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="row">
+    <input id="q" type="search" placeholder="Search: series, number, character, story, artist" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Search your comics">
+    <select id="s" aria-label="Series"><option value="">All series</option></select>
+  </div>
+  <div class="tools"><a class="scanlink" id="scanlink" href="scan.html" hidden>📷 Scan a comic</a>
+    <select class="gpick" id="gpick" aria-label="Count a copy as had only at this grade or better (Have and Missing)"></select></div>
+  <div class="modes"><div class="seg" role="group" aria-label="Show"><button type="button" data-mode="all" aria-pressed="false">All</button><button type="button" data-mode="missing" aria-pressed="false">Missing</button><button type="button" data-mode="have" aria-pressed="true">Have</button></div>
+    <button type="button" class="bestbtn" id="one" aria-pressed="false" title="One card per issue: your best copy, with how many you have">Best copy</button></div>
+  <div class="countrow"><div class="count" id="count" role="status"></div><button type="button" id="settings" hidden>Settings</button></div>
+</header>
+<main id="list"></main>
+<div class="view" id="view" hidden role="dialog" aria-modal="true" aria-label="Cover"><button class="x" id="view-x" type="button" aria-label="Close">✕</button><img id="view-img" alt=""><div class="cap" id="view-cap"></div><a class="buy" id="view-buy" target="_blank" rel="noopener">Find on eBay ↗</a></div>
+<footer>Pick a series in the menu for just that series (or type it in quotes: <b>"uncle scrooge"</b>). Missing: the issues you lack in the series you collect, by the catalog's scan. <span class="snap">Snapshot of the collection, December 6, 2026.</span> Values are each issue's low / mid / high grade: Key Collector's estimate, else the median of copies sold in that grade range (eBay and Heritage, via PriceCharting); grades marked AI are estimates from photos. The grade menu counts only copies at that grade or better as had, in Have and in Missing alike.<span class="ver">Version 2026-12-06 13:50</span></footer>
+<script src="vault.js?v=20261206135004"></script>
+<script>
+// A Home Screen icon keeps its own saved copy of this page and may never ask for a new one. On opening, ask
+// for version.txt past every cache; when a newer snapshot is published, load it at an address no saved copy has.
+const VERSION = '20261206135004';
+fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : VERSION).then(v => {
+  v = v.trim();
+  if (v && v > VERSION && new URLSearchParams(location.search).get('v') !== v) location.replace(`./?v=${v}${location.hash}`);
+}).catch(() => {});
+const BOOKS = null;
+// The runs I collect toward (WANTED_RUNS, WANTED_CODES): always in the Series menu, with none of them yet as well.
+const ALWAYS = ["Classics Illustrated Junior", "Classics Illustrated first editions (1941\u20131969)", "Classics Illustrated reprints", "Four Color"];
+const WORDS = null;      // per issue: characters, story titles, creators, key notes (search_words)
+// A shell page carries no collection (BOOKS null): it is read from the owner's vault (vault.js) once this app is
+// connected, else the page offers to connect. A snapshot page carries its collection and starts at once.
+MCVault.fromAddress();
+if (BOOKS) start(BOOKS, WORDS);
+else if (MCVault.load()) { openVault(); settings(); }
+else askToConnect();
+let opened = null;      // the collection on screen: {version, made, offline, have}
+// Settings: how current this phone's collection is (when Collectr made it, when this phone last synced), Sync now, Disconnect.
+// Back closes it, as it does the cover viewer.
+function settings() {
+  document.querySelector('footer .snap').remove();       // this page's own date is the app's, not the collection's
+  const open = document.getElementById('settings'), d = document.createElement('dialog');
+  d.className = 'vault-connect'; d.setAttribute('aria-labelledby', 'set-h');
+  d.innerHTML = `<h2 id="set-h">Settings</h2><dl class="set-list"></dl><p class="set-msg" role="status"></p>
+    <div class="set-acts"><button type="button" class="set-sync">Sync now</button><button type="button" id="disconnect">Disconnect this phone</button><button type="button" class="set-done">Done</button></div>`;
+  document.body.appendChild(d);
+  const msg = d.querySelector('.set-msg'), sync = d.querySelector('.set-sync');
+  const when = t => t ? new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : 'Not yet';
+  const draw = () => {
+    const rows = [['Collection updated', opened ? when(opened.made) : 'Not loaded'], ['Last synced on this phone', when(MCVault.synced())],
+      ['Comics you have', opened ? opened.have.toLocaleString() : '—'], ['App version', '2026-12-06 13:50']];
+    d.querySelector('.set-list').innerHTML = rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
+  };
+  open.hidden = false;
+  open.onclick = () => { draw(); msg.textContent = opened && opened.offline ? 'Offline: showing your saved copy.' : ''; history.pushState({ settings: 1 }, ''); d.showModal(); };
+  const close = () => { if (history.state && history.state.settings) history.back(); else d.close(); };
+  addEventListener('popstate', () => { if (d.open) d.close(); });
+  d.addEventListener('cancel', e => { e.preventDefault(); close(); });
+  d.querySelector('.set-done').onclick = close;
+  sync.onclick = async () => {
+    sync.disabled = true;
+    try {
+      const r = await MCVault.collection(t => { msg.textContent = t; });
+      if (r.offline) msg.textContent = 'Could not reach your collection. Showing your saved copy.';
+      else if (!opened || r.version !== opened.version) { msg.textContent = 'New collection found. Opening it…'; location.reload(); return; }
+      else { opened.offline = false; msg.textContent = 'Up to date.'; draw(); }
+    } catch (e) { msg.textContent = 'Sync failed: ' + (e.message || e); }
+    sync.disabled = false;
+  };
+  d.querySelector('#disconnect').onclick = () => {
+    if (confirm('Disconnect this phone from your collection? You can connect again from Collectr.')) { MCVault.forget(); caches.delete('mycomics-vault').finally(() => location.reload()); }
+  };
+}
+function openVault() {
+  const count = document.getElementById('count');
+  MCVault.collection(t => { count.textContent = t; }).then(({ data, version, offline }) => {
+    start(data.books, data.words);
+    if (offline) count.insertAdjacentHTML('beforeend', ' <span class="vault-note">(offline: your saved copy)</span>');
+    opened = { version, made: data.made, offline: !!offline, have: data.books.filter(b => !b.m).length };
+  }).catch(e => {
+    document.getElementById('list').innerHTML = `<div class="vault-empty"><h2>Your collection did not load</h2><p>${String(e.message || e).replace(/[<>&]/g, '')}</p>
+      <p><button type="button" id="retry">Try again</button> <button type="button" id="reconnect">Connect again</button></p></div>`;
+    document.getElementById('retry').onclick = () => location.reload();
+    document.getElementById('reconnect').onclick = () => MCVault.connectPanel(() => location.reload());
+  });
+}
+function askToConnect() {
+  document.getElementById('list').innerHTML = `<div class="vault-empty"><h2>Connect your collection</h2>
+    <p>This app shows your comics from your own private storage. Connect it once with the code on Collectr's <b>Connect a phone</b> page.</p>
+    <p><button type="button" id="connect">Connect your collection</button></p>
+    <p>The scanner works without it: <a href="scan.html">scan a comic</a> to name any issue in the catalog.</p></div>`;
+  document.getElementById('connect').onclick = () => MCVault.connectPanel(() => location.reload());
+}
+function start(BOOKS, WORDS) {
+document.getElementById('scanlink').href = 'scan.html?v=' + VERSION;      // a fresh address per snapshot, past any saved copy
+fetch('scan/data.json', { method: 'HEAD' }).then(r => { if (r.ok) document.getElementById('scanlink').hidden = false; }).catch(() => {});   // shown once the scan is published
+// Values in whole dollars (they are estimates; a value fits its third of a card).
+const usd = v => v == null ? '—' : v < 1 ? 'under $1' : '$' + Math.round(v).toLocaleString();
+const norm = s => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9#]+/g, ' ');
+// A book I have (id; my photo in t/ and f/) or an issue I lack in a run I collect (m; the catalog's scan in m/).
+// Words match from their start ("scro" finds Scrooge); a number matches whole: an issue number, a year
+// or a Book ID ("16" is #16, not #160 or 1956). "#16" is only the issue number.
+BOOKS.forEach((b, i) => {
+  b.i = i; b.own = !b.m;
+  // The series it is listed in counts as its title too (Classic Comics #1 is in Classics Illustrated first editions).
+  b.titleWords = norm(`${b.t.replace(/#\S+/g, '')} ${b.a.replace(/#\S+/g, '')} ${b.n} ${b.s.join(' ')}`).split(' ').filter(Boolean);
+  b.words = b.titleWords.concat(norm(`${b.p} ${WORDS[b.iid] || ''}`).split(' ').filter(Boolean));
+  // A number with a printing mark ("97 [O]", "1 [HRN 36]") is found by its number alone too.
+  b.nums = new Set([...b.no.map(n => norm(n).trim()), ...b.no.map(n => (n.match(/^\d+/) || [''])[0]).filter(Boolean), b.y, ...(b.own ? [String(b.id)] : [])]);
+  b.issue = new Set(b.no.map(n => norm(n).trim()));
+  b.series = new Set(b.s.map(x => norm(x).trim()));
+});
+// Best copy of each issue I own several times: the highest grade, else the first photographed (lowest Book ID).
+const byIssue = new Map();
+for (const b of BOOKS) if (b.own) (byIssue.get(b.iid) || byIssue.set(b.iid, []).get(b.iid)).push(b);
+for (const group of byIssue.values()) {
+  const best = group.slice().sort((x, y) => (y.g ? +y.g.v : -1) - (x.g ? +x.g.v : -1) || x.id - y.id)[0];
+  for (const b of group) { b.group = group.length; b.best = b === best; }
+}
+let onePer = false;
+const small = b => MCVault.asset(b.own ? `t/${b.id}.jpg` : `m/${b.m}.jpg`), large = b => MCVault.asset(b.own ? `f/${b.id}.jpg` : `m/${b.m}.jpg`);   // the vault's when connected
+const fits = (b, w) => w.startsWith('#') ? b.issue.has(w.slice(1)) : /^\d+$/.test(w) ? b.nums.has(w) : b.words.some(x => x.startsWith(w));
+const list = document.getElementById('list'), count = document.getElementById('count'), q = document.getElementById('q');
+const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function card(b) {
+  const d = document.createElement('article'); d.className = b.own ? 'b' : 'b miss';
+  const badge = b.own && b.group > 1 ? `<span class="copies"></span>` : '';     // filled in by show(): the copies the view counts
+  const img = b.img ? `<a class="img" href="${large(b)}" data-i="${b.i}"><img src="${small(b)}" loading="lazy" decoding="async" alt="${esc(b.t)}${b.own ? `, Book ID #${b.id}` : ', catalog scan'}">${badge}</a>` : `<div class="none">${b.own ? 'No photo' : 'No scan of this printing'}${badge}</div>`;
+  const g = !b.own ? '<span class="g gone">Missing</span>' : b.g ? `<span class="g">${b.g.v} ${b.g.l}${b.g.o ? '' : ' · AI'}</span>` : '<span class="g no">Not graded</span>';
+  const v = b.$ ? `<div class="v"><span><small>Low</small>${usd(b.$[0])}</span><span><small>Mid</small>${usd(b.$[1])}</span><span><small>High</small>${usd(b.$[2])}</span></div>`
+    : '<div class="m">No value yet</div>';
+  const buy = ebay(b.t);
+  d.innerHTML = `${img}<div class="t"></div><div class="m"></div>${g}${v}${buy ? `<a class="buy" href="${esc(buy)}" target="_blank" rel="noopener">Find on eBay ↗</a>` : ''}`;
+  d.querySelector('.t').textContent = b.t;
+  d.querySelector('.m').textContent = [b.y, b.p, b.c, b.own ? `Book ID #${b.id}` : b.img ? 'catalog scan' : ''].filter(Boolean).join(' · ') + (b.a ? ` (${short(b.a)})` : '');
+  return d;
+}
+// The series an issue is counted in, by its initials: "Uncle Scrooge #2" -> "US #2".
+const short = a => { const m = a.match(/^(.*?)\s*(#\S+)$/); return m ? m[1].split(/\s+/).filter(w => /^[A-Z]/.test(w)).map(w => w[0]).join('') + ' ' + m[2] : a; };
+const cards = new Map();
+const cardOf = b => cards.get(b) || (cards.set(b, card(b)), cards.get(b));
+let shown = [], at = -1, mode = 'have';      // the list on screen, which of it the viewer shows, and Have / Missing / All
+const viewOf = b => ({ src: large(b), alt: b.own ? `${b.t}, Book ID #${b.id}` : `${b.t}, catalog scan`,
+                      cap: b.own ? `${b.t} · Book ID #${b.id}` : `${b.t} · missing · catalog scan`, buy: ebay(b.t) });
+const onDraw = () => {};
+// The cover viewer (shared by the list and the scan). A page defines shown (the covers), viewOf(cover) ->
+// {src, alt, cap} and onDraw(), and opens it with openView(cover). Tapping a cover opens it here. It closes with the ✕, a tap on it, Esc, or Back (which closes it rather than
+// leaving the page: opening pushes one history entry, closing pops it; moving between covers adds none).
+const view = document.getElementById('view'), vimg = document.getElementById('view-img'), vcap = document.getElementById('view-cap'), vbuy = document.getElementById('view-buy');
+// eBay's listing search (auctions and Buy It Now, in Comic Books & Memorabilia) for a title like "Classics Illustrated #1 [HRN 36]":
+// the series and the number, without the printing mark (web/catalog.py ebay_query, the same words).
+function ebay(t) {
+  if (!t || t.startsWith('Not identified')) return '';
+  const q = t.replace(/\s*\[[^\]]*\]$/, '').replace(/\s#(?=[^#]*$)/, ' ');
+  return 'https://www.ebay.com/sch/i.html?_sacat=63&_nkw=' + encodeURIComponent(q);
+}
+function draw() {
+  zoomReset();
+  const v = viewOf(shown[at]);
+  vimg.src = v.src; vimg.alt = v.alt;
+  vcap.textContent = v.cap + (shown.length > 1 ? ` · ${at + 1} of ${shown.length}` : '');
+  vbuy.hidden = !v.buy; if (v.buy) vbuy.href = v.buy;
+  for (const k of [at - 1, at + 1]) if (shown[k]) new Image().src = viewOf(shown[k]).src;   // the neighbors, ready for a swipe
+  onDraw();
+}
+function openView(b) {
+  at = shown.indexOf(b); if (at < 0) { shown = [b]; at = 0; }
+  draw();
+  view.hidden = false; document.body.style.overflow = 'hidden';
+  try { history.pushState({ view: 1 }, ''); } catch (e) {}
+  document.getElementById('view-x').focus();
+}
+// Next (+1) or previous (-1) cover of the list on screen; stops at either end.
+function step(d) {
+  if (view.hidden || !shown[at + d]) return;
+  at += d; draw();
+  vimg.animate([{ opacity: 0, transform: `translateX(${d * 40}px)` }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'ease-out' });
+}
+// The viewer's own zoom: pinch to zoom (about the fingers), drag to pan while zoomed, double-tap to zoom in on a
+// spot or back out. At normal size a swipe sideways goes to the next or previous cover, a swipe down closes and a tap
+// closes; zoomed, they pan.
+let zs = 1, zx = 0, zy = 0;                       // scale and offset of the cover
+const pts = new Map();                             // pointers down: id -> {x, y}
+let g0 = null, moved = false, lastTap = 0, swiped = false;
+function apply() {
+  const r = vimg.getBoundingClientRect(), w = r.width / zs, h = r.height / zs;     // the cover's size unzoomed
+  const mx = Math.max(0, (w * zs - innerWidth) / 2 + 20), my = Math.max(0, (h * zs - innerHeight) / 2 + 20);
+  zx = Math.max(-mx, Math.min(mx, zx)); zy = Math.max(-my, Math.min(my, zy));          // never dragged off screen
+  vimg.style.transform = zs > 1.001 ? `translate(${zx}px, ${zy}px) scale(${zs})` : '';
+}
+function zoomReset() { zs = 1; zx = zy = 0; vimg.style.transform = ''; }
+function zoomAt(s, cx, cy, from) {                 // scale to s keeping the screen point (cx, cy) where it was
+  const r = vimg.getBoundingClientRect(), ox = r.left + r.width / 2 - zx, oy = r.top + r.height / 2 - zy;   // the cover's center, unshifted
+  const f = s / from.s;
+  zx = (cx - ox) - (cx - ox - from.x) * f; zy = (cy - oy) - (cy - oy - from.y) * f; zs = s;
+  if (zs <= 1.001) { zs = 1; zx = zy = 0; }
+  apply();
+}
+const mid = () => { const [a, b] = [...pts.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) }; };
+view.addEventListener('pointerdown', e => {
+  if (e.target.closest('button, a')) return;      // the viewer's own buttons and link (close, eBay, a page's extras) are not gestures
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  try { view.setPointerCapture(e.pointerId); } catch (err) { /* keep going without capture */ }
+  const m = pts.size === 2 ? mid() : null;
+  g0 = { s: zs, x: zx, y: zy, px: e.clientX, py: e.clientY, m, t: Date.now() };
+  if (pts.size === 1) moved = false;
+});
+view.addEventListener('pointermove', e => {
+  if (!pts.has(e.pointerId) || !g0) return;
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pts.size === 2 && g0.m) {
+    const m = mid();
+    zoomAt(Math.max(1, Math.min(6, g0.s * m.d / g0.m.d)), m.x, m.y, g0);
+    zx += m.x - g0.m.x; zy += m.y - g0.m.y; apply();
+    moved = true;
+  } else if (pts.size === 1) {
+    const dx = e.clientX - g0.px, dy = e.clientY - g0.py;
+    if (Math.hypot(dx, dy) > 8) moved = true;
+    if (zs > 1) { zx = g0.x + dx; zy = g0.y + dy; apply(); }
+    else if (dy > 0 && dy > Math.abs(dx)) {        // pulled down at normal size: the cover follows, the black thins
+      vimg.style.transform = `translateY(${dy}px)`; view.style.background = `rgba(0, 0, 0, ${Math.max(.3, 1 - dy / 400)})`;
+    }
+  }
+});
+function up(e) {
+  if (!pts.has(e.pointerId)) return;
+  const start = g0, wasPinch = pts.size === 2;
+  pts.delete(e.pointerId);
+  if (pts.size === 1) {                            // a pinch became a one-finger pan
+    const [p] = pts.values(); g0 = { s: zs, x: zx, y: zy, px: p.x, py: p.y, m: null, t: Date.now() }; return;
+  }
+  if (pts.size || !start || wasPinch) return;
+  const dx = e.clientX - start.px, dy = e.clientY - start.py;
+  if (zs === 1 && vimg.style.transform) {          // a pull down: far or fast enough closes, else the cover goes back
+    if (dy > 100 || (dy > 40 && dy / (Date.now() - start.t) > .5)) { closeView(); return; }
+    pullBack(); if (moved) return;
+  }
+  if (zs === 1 && Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy)) {          // a swipe
+    swiped = true; step(dx < 0 ? 1 : -1); setTimeout(() => { swiped = false; }, 400); return;
+  }
+  if (moved) return;
+  const now = Date.now();
+  if (now - lastTap < 300) {                       // double tap: zoom in on that spot, or back out
+    lastTap = 0; clearTimeout(tapTimer);
+    if (zs > 1) zoomReset(); else zoomAt(2.5, e.clientX, e.clientY, { s: 1, x: 0, y: 0 });
+    return;
+  }
+  lastTap = now;
+  if (zs === 1) tapTimer = setTimeout(() => { if (lastTap === now) closeView(); }, 300);   // a single tap closes (at normal size)
+}
+let tapTimer = 0;
+view.addEventListener('pointerup', up);
+view.addEventListener('pointercancel', e => { pts.delete(e.pointerId); if (zs === 1) pullBack(); });
+function pullBack() {
+  vimg.animate([{ transform: vimg.style.transform }, { transform: 'none' }], { duration: 180, easing: 'ease-out' });
+  vimg.style.transform = ''; view.style.background = '';
+}
+function shut() { view.hidden = true; vimg.removeAttribute('src'); view.style.background = ''; document.body.style.overflow = ''; zoomReset(); }
+function closeView() { if (view.hidden) return; if (history.state && history.state.view) history.back(); else shut(); }
+addEventListener('popstate', () => { if (!view.hidden) shut(); });
+document.getElementById('view-x').addEventListener('click', e => { e.stopPropagation(); closeView(); });
+addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeView();
+  else if (!view.hidden && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { e.preventDefault(); step(e.key === 'ArrowRight' ? 1 : -1); }
+});
+list.addEventListener('click', e => {
+  const a = e.target.closest('a[data-i]');
+  if (!a) return;
+  e.preventDefault();
+  openView(BOOKS[Number(a.dataset.i)]);
+});
+// Have's minimum grade (null: any). A copy below it doesn't count as had: Have leaves it out, and Missing shows the
+// issue by my best copy when no copy of it reaches the floor. An ungraded copy counts (marked Not graded).
+let floor = null;
+const FLOORS = [[null, 'Any grade'], [2.0, '2.0 GD'], [3.0, '3.0 GD/VG'], [4.0, '4.0 VG'], [5.0, '5.0 VG/FN'], [6.0, '6.0 FN'],
+                [7.0, '7.0 FN/VF'], [8.0, '8.0 VF'], [9.0, '9.0 VF/NM']];
+const gradeOf = b => b.g ? +b.g.v : null;
+const good = b => b.own && (floor == null || gradeOf(b) == null || gradeOf(b) >= floor);
+const low = b => b.own && floor != null && gradeOf(b) != null && gradeOf(b) < floor;
+const firstGood = b => byIssue.get(b.iid).filter(good).sort((x, y) => (gradeOf(y) ?? -1) - (gradeOf(x) ?? -1) || x.id - y.id)[0] === b;
+// The copies of b's issue the current view counts: in Have those at the minimum grade, in Missing those below it.
+const copiesIn = b => { const g = byIssue.get(b.iid) || [b]; return mode === 'have' ? g.filter(good).length : mode === 'missing' ? g.filter(low).length : g.length; };
+const inMode = b => {
+  if (!b.own) return mode !== 'have';
+  if (mode === 'have') return good(b) && (!onePer || firstGood(b));
+  if (mode === 'missing') return low(b) && b.best && !byIssue.get(b.iid).some(good);
+  return !onePer || b.best;
+};
+// The Series menu: each series with what it holds in the current view (Have, Missing or All), by name; a book
+// counted as another series (Four Color #456 as Uncle Scrooge #2) is under both. A series mixing Disney and other
+// comics (Four Color) is listed twice: its Disney issues, and all. On the iPhone it opens the picker wheel.
+const sel = document.getElementById('s');
+const MENU_MIN = 5;                 // series with fewer in the view are left out of the menu (the search still finds them)
+function menu() {
+  const keep = sel.value, names = new Map();
+  for (const b of BOOKS) if (inMode(b)) for (const x of b.s) {
+    const k = norm(x).trim(), e = names.get(k) || { name: x, n: 0, disney: 0, pubs: new Map() };
+    e.n++; if (b.d) e.disney++; names.set(k, e);
+    const pk = norm(b.p).trim(), pe = e.pubs.get(pk) || { name: b.p || 'Publisher not known', n: 0, from: '9999', to: '0000' };
+    pe.n++; if (b.y) { if (b.y < pe.from) pe.from = b.y; if (b.y > pe.to) pe.to = b.y; } e.pubs.set(pk, pe);
+  }
+  const always = new Set(ALWAYS.map(a => norm(a).trim()));
+  for (const a of ALWAYS) { const k = norm(a).trim(); if (!names.has(k)) names.set(k, { name: a, n: 0, disney: 0, pubs: new Map() }); }
+  sel.replaceChildren(new Option(mode === 'missing' ? 'All series' : 'All series', ''));
+  for (const [k, e] of [...names].sort((a, b) => a[1].name.localeCompare(b[1].name))) {
+    if (e.n < MENU_MIN && !keep.startsWith(k) && !always.has(k)) continue;
+    if (e.disney && e.disney < e.n) {
+      sel.append(new Option(`${e.name}, Disney (${e.disney})`, k + '|disney'));
+      sel.append(new Option(`${e.name}, all (${e.n})`, k));
+    } else sel.append(new Option(`${e.name} (${e.n})`, k));
+    // A series several publishers carried (Uncle Scrooge: Dell, Gold Key, Whitman, Gladstone, ...): one entry each, by date.
+    if (e.pubs.size > 1)
+      for (const [pk, pe] of [...e.pubs].sort((a, b) => a[1].from.localeCompare(b[1].from)))
+        sel.append(new Option(`${e.name} · ${pe.name.replace(/,? Inc\.?$/, '')}${pe.from <= pe.to ? `, ${pe.from}${pe.to !== pe.from ? '–' + pe.to : ''}` : ''} (${pe.n})`, `${k}|pub:${pk}`));
+  }
+  if (keep && ![...sel.options].some(o => o.value === keep)) sel.append(new Option(`${keep.replace('|disney', ', Disney').replace('|pub:', ' · ')} (0)`, keep));
+  sel.value = keep;
+}
+const modeButtons = [...document.querySelectorAll('.seg button')];
+function setMode(m) {
+  mode = m;
+  for (const x of modeButtons) x.setAttribute('aria-pressed', x.dataset.mode === m ? 'true' : 'false');
+  menu();
+}
+function show() {
+  // "In quotes": the series named exactly that (or counted as it), so "uncle scrooge" leaves out Uncle Scrooge
+  // Adventures. The iPhone keyboard types curly quotes; both kinds work.
+  // Still typing (no closing quote yet): the series that start with what is typed so far.
+  const phrases = [], rest = q.value.replace(/["“”]([^"“”]*)(["“”]?)/g, (_, x, closed) => {
+    if (norm(x).trim()) phrases.push([norm(x).trim(), !!closed]); return ' '; });
+  const words = norm(rest).split(' ').filter(Boolean);
+  const inSeries = (b, [x, closed]) => closed ? b.series.has(x) : [...b.series].some(s => s.startsWith(x));
+  const [pick, only = ''] = sel.value.split('|');
+  const fitsOnly = b => only === 'disney' ? b.d : only.startsWith('pub:') ? norm(b.p).trim() === only.slice(4) : true;
+  const matches = b => (!pick || (b.series.has(pick) && fitsOnly(b))) && phrases.every(x => inSeries(b, x)) && words.every(w => fits(b, w));
+  let hits = BOOKS.filter(b => inMode(b) && matches(b));
+  // Comics whose title holds every typed word come first ("scrooge": Uncle Scrooge before the issues he is only in).
+  const inTitle = b => words.every(w => /^#?\d+$/.test(w) || b.titleWords.some(x => x.startsWith(w)));
+  if (words.some(w => !/^#?\d+$/.test(w))) hits = hits.filter(inTitle).concat(hits.filter(b => !inTitle(b)));
+  shown = hits;
+  list.replaceChildren(...hits.map(b => {
+    const d = cardOf(b), g = d.querySelector('.g'), badge = d.querySelector('.copies');
+    if (badge) {                            // how many copies of the issue the view counts: Have's at its minimum grade
+      const n = copiesIn(b);
+      badge.hidden = n < 2; badge.textContent = `×${n} copies`;
+    }
+    if (b.own && b.g) {                     // the grade badge says when a copy is below Have's minimum
+      g.classList.toggle('low', low(b));
+      g.textContent = `${b.g.v} ${b.g.l}${b.g.o ? '' : ' · AI'}` + (low(b) ? ` · below ${floor.toFixed(1)}` : '');
+    }
+    return d;
+  }));
+  if (!hits.length) {
+    // Nothing you have matches: say what the missing issues hold, one tap from showing them (and the reverse).
+    const other = mode === 'have' ? 'missing' : mode === 'missing' ? 'have' : null;
+    const n = other ? BOOKS.filter(b => (other === 'have') === !!b.own && matches(b)).length : 0;
+    list.innerHTML = `<p class="empty">${mode === 'missing' ? 'No missing issues match.' : mode === 'have' ? "None of your comics match." : 'No comics match.'}`
+      + (n ? `<br><button class="bestbtn go" type="button" id="other-mode">Show the ${n} ${other === 'missing' ? 'missing issue' + (n === 1 ? '' : 's') : 'comic' + (n === 1 ? '' : 's') + ' you have'} that match</button>` : '') + '</p>';
+    const btn = document.getElementById('other-mode');
+    if (btn) btn.addEventListener('click', () => { setMode(other); show(); });
+  }
+  const have = hits.filter(b => b.own).length, copies = hits.reduce((n, b) => n + (b.own ? (onePer ? copiesIn(b) : 1) : 0), 0);
+  const atFloor = floor == null ? '' : ` at ${floor.toFixed(1)} or better`, under = hits.filter(low).length;
+  const ungraded = floor == null ? 0 : hits.filter(b => b.own && !b.g).length;
+  // Out of the whole view before the grade and the search words: the series picked (or everything) in this mode.
+  const inSeriesPicked = b => !pick || (b.series.has(pick) && fitsOnly(b));
+  const total = mode === 'have' ? BOOKS.filter(b => b.own && (!onePer || b.best) && inSeriesPicked(b)).length
+    : mode === 'missing' ? BOOKS.filter(b => (b.own ? b.best && !b.iid.startsWith('book/') : true) && inSeriesPicked(b)).length    // the issues, each once (an unfiled book is no issue)
+    : BOOKS.filter(b => (b.own ? (!onePer || b.best) : true) && inSeriesPicked(b)).length;
+  const of = n => n === total ? `${n}` : `${n} of ${total}`;
+  count.textContent = mode === 'have' ? (onePer ? `${of(have)} issue${total === 1 ? '' : 's'} you have${atFloor}, in ${copies} cop${copies === 1 ? 'y' : 'ies'}` : `${of(have)} comic${total === 1 ? '' : 's'} you have${atFloor}`)
+      + (ungraded ? ` (${ungraded} not graded)` : '')
+    : mode === 'missing' ? `${hits.length} of ${total} issues missing` + (under ? ` (${under} you have only below ${floor.toFixed(1)})` : '') + ", shown by the catalog's scan"
+    : `${of(hits.length)} · ${have} you have, ${hits.length - have} missing`;
+  const h = new URLSearchParams();
+  if (mode !== 'have') h.set('m', mode);
+  if (onePer) h.set('one', '1');
+  if (floor != null) h.set('g', floor.toFixed(1));
+  if (sel.value) h.set('s', sel.value);
+  if (q.value.trim()) h.set('q', q.value.trim());
+  try { history.replaceState(history.state, '', h.toString() ? '#' + h : location.pathname); } catch (e) {}
+}
+const h = new URLSearchParams(location.hash.slice(1));
+const oneBtn = document.getElementById('one');
+function setOne(v) { onePer = v; oneBtn.setAttribute('aria-pressed', v ? 'true' : 'false'); document.body.classList.toggle('best-only', v); menu(); }
+oneBtn.addEventListener('click', () => { setOne(!onePer); show(); });
+if (h.get('one') === '1') setOne(true);
+// The minimum grade: its own menu, for Have and Missing alike (a copy below it is not had: Have leaves it out,
+// Missing shows its issue).
+const gpick = document.getElementById('gpick');
+for (const [g, label] of FLOORS) gpick.append(new Option(g == null ? 'Any grade' : `${label} or better`, g == null ? '' : String(g)));
+function setFloor(g) {
+  floor = g;
+  gpick.value = g == null ? '' : String(g);
+  gpick.classList.toggle('on', g != null);
+  menu();
+}
+gpick.addEventListener('change', () => { setFloor(gpick.value === '' ? null : +gpick.value); show(); });
+setFloor(h.has('g') && !isNaN(+h.get('g')) ? +h.get('g') : null);
+if (h.has('s') || h.has('q') || h.has('m') || h.has('g') || h.has('one')) {
+  setMode(['missing', 'all'].includes(h.get('m')) ? h.get('m') : 'have');
+  // A link to a series the menu does not list opens it as that series typed in quotes.
+  const s = h.get('s') || '';
+  if (s && ![...sel.options].some(o => o.value === s)) q.value = `"${s.split('|')[0]}" ${h.get('q') || ''}`.trim();
+  else { sel.value = s; q.value = h.get('q') || ''; }
+} else { setMode('have'); q.value = decodeURIComponent(location.hash.slice(1)); }     // older links: the hash was the search
+q.addEventListener('input', show);
+sel.addEventListener('change', show);
+for (const x of modeButtons) x.addEventListener('click', () => { setMode(x.dataset.mode); show(); });
+show();
+}
+</script>
+</body>
+</html>
