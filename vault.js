@@ -150,7 +150,7 @@
     d.className = 'vault-connect';
     d.innerHTML = `<form method="dialog">
       <h2>Connect your collection</h2>
-      <p>On your Mac, open Collectr's <b>Connect a phone</b> page, then scan its code here, or copy its text and paste it.</p>
+      <p>On your Mac, open Collectr's <b>Tools › Connect the phone app</b>, then scan its code here, or copy its text and paste it.</p>
       <div class="vc-cam" hidden><video playsinline muted></video><p class="vc-hint" role="status">Point at the code…</p></div>
       <p><button type="button" class="vc-scan">Scan the code</button></p>
       <label>Or paste the text<textarea rows="3" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="mycomics1:…"></textarea></label>

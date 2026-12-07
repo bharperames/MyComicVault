@@ -23,6 +23,9 @@ select { font: inherit; font-size: 17px; line-height: 1.45; padding: 10px 34px 1
   background-image: linear-gradient(45deg, transparent 50%, var(--text) 50%), linear-gradient(135deg, var(--text) 50%, transparent 50%);
   background-position: calc(100% - 20px) 55%, calc(100% - 14px) 55%; background-size: 6px 6px; background-repeat: no-repeat; }
 @media (max-width: 420px) { .row { grid-template-columns: 1fr; } }
+.pickrow { display: flex; gap: 8px; min-width: 0; } .pickrow select { flex: 1; } .pickrow select.on { border: 2px solid var(--accent); }
+#s-all { flex: none; width: 48px; font: 700 18px/1 -apple-system, sans-serif; border-radius: 10px; border: 1px solid var(--field-edge); background: var(--field); color: var(--text); cursor: pointer; }
+#s-all[hidden] { display: none; }
 input { width: 100%; font: inherit; font-size: 17px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--field-edge); background: var(--field); color: var(--text); }
 input::placeholder { color: var(--note); opacity: 1; }
 .count { font-size: 14px; color: var(--note); margin-top: 6px; }
@@ -104,7 +107,7 @@ footer { text-align: center; font-size: 14px; color: var(--note); padding: 0 16p
 <header>
   <div class="row">
     <input id="q" type="search" placeholder="Search: series, number, character, story, artist" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Search your comics">
-    <select id="s" aria-label="Series"><option value="">All series</option></select>
+    <div class="pickrow"><select id="s" aria-label="Series"><option value="">All series</option></select><button type="button" id="s-all" aria-label="Back to all series" title="All series" hidden>✕</button></div>
   </div>
   <div class="tools"><a class="scanlink" id="scanlink" href="scan.html" hidden>📷 Scan a comic</a>
     <select class="gpick" id="gpick" aria-label="Count a copy as had only at this grade or better (Have and Missing)"></select></div>
@@ -114,12 +117,12 @@ footer { text-align: center; font-size: 14px; color: var(--note); padding: 0 16p
 </header>
 <main id="list"></main>
 <div class="view" id="view" hidden role="dialog" aria-modal="true" aria-label="Cover"><button class="x" id="view-x" type="button" aria-label="Close">✕</button><img id="view-img" alt=""><div class="cap" id="view-cap"></div><a class="buy" id="view-buy" target="_blank" rel="noopener">Find on eBay ↗</a></div>
-<footer>Pick a series in the menu for just that series (or type it in quotes: <b>"uncle scrooge"</b>). Missing: the issues you lack in the series you collect, by the catalog's scan. <span class="snap">Snapshot of the collection, December 6, 2026.</span> Values are each issue's low / mid / high grade: Key Collector's estimate, else the median of copies sold in that grade range (eBay and Heritage, via PriceCharting); grades marked AI are estimates from photos. The grade menu counts only copies at that grade or better as had, in Have and in Missing alike.<span class="ver">Version 2026-12-06 13:50</span></footer>
-<script src="vault.js?v=20261206135004"></script>
+<footer>Pick a series in the menu for just that series (or type it in quotes: <b>"uncle scrooge"</b>). Missing: the issues you lack in the series you collect, by the catalog's scan. <span class="snap">Snapshot of the collection, December 6, 2026.</span> Values are each issue's low / mid / high grade: Key Collector's estimate, else the median of copies sold in that grade range (eBay and Heritage, via PriceCharting); grades marked AI are estimates from photos. The grade menu counts only copies at that grade or better as had, in Have and in Missing alike.<span class="ver">Version 2026-12-06 20:54</span></footer>
+<script src="vault.js?v=20261206205448"></script>
 <script>
 // A Home Screen icon keeps its own saved copy of this page and may never ask for a new one. On opening, ask
 // for version.txt past every cache; when a newer snapshot is published, load it at an address no saved copy has.
-const VERSION = '20261206135004';
+const VERSION = '20261206205448';
 fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : VERSION).then(v => {
   v = v.trim();
   if (v && v > VERSION && new URLSearchParams(location.search).get('v') !== v) location.replace(`./?v=${v}${location.hash}`);
@@ -148,7 +151,7 @@ function settings() {
   const when = t => t ? new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : 'Not yet';
   const draw = () => {
     const rows = [['Collection updated', opened ? when(opened.made) : 'Not loaded'], ['Last synced on this phone', when(MCVault.synced())],
-      ['Comics you have', opened ? opened.have.toLocaleString() : '—'], ['App version', '2026-12-06 13:50']];
+      ['Comics you have', opened ? opened.have.toLocaleString() : '—'], ['App version', '2026-12-06 20:54']];
     d.querySelector('.set-list').innerHTML = rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
   };
   open.hidden = false;
@@ -186,7 +189,7 @@ function openVault() {
 }
 function askToConnect() {
   document.getElementById('list').innerHTML = `<div class="vault-empty"><h2>Connect your collection</h2>
-    <p>This app shows your comics from your own private storage. Connect it once with the code on Collectr's <b>Connect a phone</b> page.</p>
+    <p>This app shows your comics from your own private storage. Connect it once with the code on Collectr's <b>Tools › Connect the phone app</b> page.</p>
     <p><button type="button" id="connect">Connect your collection</button></p>
     <p>The scanner works without it: <a href="scan.html">scan a comic</a> to name any issue in the catalog.</p></div>`;
   document.getElementById('connect').onclick = () => MCVault.connectPanel(() => location.reload());
@@ -430,6 +433,7 @@ function show() {
     if (norm(x).trim()) phrases.push([norm(x).trim(), !!closed]); return ' '; });
   const words = norm(rest).split(' ').filter(Boolean);
   const inSeries = (b, [x, closed]) => closed ? b.series.has(x) : [...b.series].some(s => s.startsWith(x));
+  document.getElementById('s-all').hidden = !sel.value; sel.classList.toggle('on', !!sel.value);
   const [pick, only = ''] = sel.value.split('|');
   const fitsOnly = b => only === 'disney' ? b.d : only.startsWith('pub:') ? norm(b.p).trim() === only.slice(4) : true;
   const matches = b => (!pick || (b.series.has(pick) && fitsOnly(b))) && phrases.every(x => inSeries(b, x)) && words.every(w => fits(b, w));
@@ -506,6 +510,7 @@ if (h.has('s') || h.has('q') || h.has('m') || h.has('g') || h.has('one')) {
 } else { setMode('have'); q.value = decodeURIComponent(location.hash.slice(1)); }     // older links: the hash was the search
 q.addEventListener('input', show);
 sel.addEventListener('change', show);
+document.getElementById('s-all').addEventListener('click', () => { sel.value = ''; show(); scrollTo(0, 0); });      // one tap back to every series
 for (const x of modeButtons) x.addEventListener('click', () => { setMode(x.dataset.mode); show(); });
 show();
 }

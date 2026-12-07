@@ -19,13 +19,31 @@ video { width: 100%; height: 100%; object-fit: cover; display: block; background
 /* The guide box: what is scanned. Everything outside it is dimmed. */
 .box { position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%); width: min(74vw, 58vh * 0.68); aspect-ratio: 0.68;
   border: 3px solid #fff; border-radius: 10px; box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .55); pointer-events: none; }
-/* The hint spans the width over the List link: it must not take its taps. */
-.hint { position: absolute; left: 0; right: 0; top: calc(10px + env(safe-area-inset-top)); text-align: center; font-size: 16px; font-weight: 600; padding: 0 70px; pointer-events: none; }
+/* The hint sits right over the box, where the eyes are. */
+.hint { position: absolute; left: 50%; bottom: calc(100% + 14px); transform: translateX(-50%); width: 92vw; text-align: center; font-size: 20px; font-weight: 700; text-shadow: 0 1px 4px #000; }
 .top { position: absolute; top: calc(8px + env(safe-area-inset-top)); left: 12px; z-index: 1; }
 .top a { color: #fff; font-weight: 700; font-size: 16px; display: inline-block; padding: 8px 12px; border-radius: 10px; background: rgba(0, 0, 0, .6); text-decoration: none; }
 .bar { position: absolute; left: 0; right: 0; bottom: calc(16px + env(safe-area-inset-bottom)); display: flex; justify-content: center; align-items: center; gap: 18px; }
 .shoot { width: 76px; height: 76px; border-radius: 50%; border: 5px solid #fff; background: rgba(255, 255, 255, .25); color: #fff; font: 700 15px/1 -apple-system, sans-serif; }
-.shoot:disabled { opacity: .5; }
+.shoot { touch-action: manipulation; transition: transform .12s, background .2s; } .shoot:active { transform: scale(.9); background: rgba(255, 255, 255, .6); }
+.shoot:disabled { opacity: .6; }
+/* Aiming: the box turns green, with a check and the words, once the whole comic is in it. */
+.box { transition: border-color .15s; } .box::after { content: "✓"; position: absolute; right: 8px; top: 8px; width: 40px; height: 40px; border-radius: 50%; background: #185c2d; border: 2px solid #fff; font: 800 24px/36px -apple-system, sans-serif; text-align: center; opacity: 0; transform: scale(.6); transition: opacity .15s, transform .15s; }
+body.ready .box { border-color: #4ade80; border-width: 6px; } body.ready .box::after { opacity: 1; transform: none; }
+body.ready .shoot { background: #185c2d; animation: pulse 1.1s ease-in-out infinite; }
+@keyframes pulse { 50% { transform: scale(1.1); } }
+/* Tapped: the picture taken stays still on screen, a bar sweeps it and the button turns, until the answer. Only transforms
+   and opacity move, which the phone animates by itself even while the page is busy. */
+.still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; } .still[hidden] { display: none; } .still.whole { object-fit: contain; }
+.flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+body.scanning .flash { animation: flash .35s ease-out; } @keyframes flash { from { opacity: .85; } to { opacity: 0; } }
+.sweep { position: absolute; inset: 0; overflow: hidden; border-radius: 6px; display: none; } body.scanning .sweep { display: block; }
+.sweep::before { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, transparent 70%, rgba(156, 195, 255, .55) 98%, #fff 100%); animation: sweep 1.3s linear infinite; }
+@keyframes sweep { from { transform: translateY(-100%); } to { transform: translateY(100%); } }
+body.scanning .shoot { opacity: 1; background: #174a8c; font-size: 0; } body.scanning .shoot::before { content: ""; display: block; width: 34px; height: 34px; margin: 0 auto; border-radius: 50%; border: 5px solid rgba(255, 255, 255, .35); border-top-color: #fff; animation: turn .8s linear infinite; }
+@keyframes turn { to { transform: rotate(360deg); } }
+body.scanning .pick { visibility: hidden; } body.scanning .status { font-size: 18px; }
+@media (prefers-reduced-motion: reduce) { body.ready .shoot, .sweep::before, body.scanning .flash { animation: none; } }
 .pick { color: #fff; font-weight: 600; font-size: 15px; padding: 10px 12px; border-radius: 10px; background: rgba(0, 0, 0, .6); border: 1px solid #fff; }
 .pick input { display: none; }
 .status { position: absolute; left: 16px; right: 16px; bottom: calc(110px + env(safe-area-inset-bottom)); text-align: center; font-size: 15px; font-weight: 600; text-shadow: 0 1px 3px #000; }
@@ -102,9 +120,8 @@ video { width: 100%; height: 100%; object-fit: cover; display: block; background
 </style>
 </head>
 <body>
-<div class="cam"><video id="video" playsinline muted autoplay></video><div class="box" id="box"></div></div>
+<div class="cam"><video id="video" playsinline muted autoplay></video><canvas class="still" id="still" hidden></canvas><div class="box" id="box"><div class="hint" id="hint" role="status">Fit the whole cover inside the box</div><div class="sweep"></div></div><div class="flash"></div></div>
 <div class="top"><a href="./">‹ List</a></div>
-<div class="hint">Fit the whole cover inside the box, then tap Scan</div>
 <div class="status" id="status" role="status">Getting ready…</div>
 <div class="bar">
   <label class="pick">Choose a photo<input type="file" id="file" accept="image/*"></label>
@@ -112,15 +129,22 @@ video { width: 100%; height: 100%; object-fit: cover; display: block; background
 </div>
 <div class="sheet" id="sheet" hidden role="dialog" aria-label="Scan result"></div>
 <div class="view" id="view" hidden role="dialog" aria-modal="true" aria-label="Cover"><button class="x" id="view-x" type="button" aria-label="Close">✕</button><img id="view-img" alt=""><div class="cap" id="view-cap"></div><a class="buy" id="view-buy" target="_blank" rel="noopener">Find on eBay ↗</a></div>
-<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js"></script>
-<script src="vault.js?v=20261206135004"></script>
+<script src="vault.js?v=20261206205448"></script>
+<script src="scan/aim.js?v=20261206205448"></script>
 <script>
 // Scan a comic: the phone names the issue from the camera, on its own (no server). The two models (DINOv2-small
 // and SigLIP-base's vision tower, the builds studies/phone_onnx.py measured) come from Hugging Face once and are kept
 // in this phone's cache; scan/ holds every indexed catalog cover, embedded here with the same builds.
 const $ = id => document.getElementById(id), status = t => { $('status').textContent = t; };
-ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/';
-let DATA, VEC, sessions = {}, rows;
+let DATA, VEC, rows;
+// A worker (scan/worker.js) that answers ask(op, {...}, what it may take over): the page itself never does the heavy work.
+function helper() {
+  const w = new Worker('scan/worker.js?v=20261206205448'), waiting = new Map(); let next = 0;
+  w.onmessage = e => { const p = waiting.get(e.data.id); waiting.delete(e.data.id); if (p) e.data.error ? p[1](new Error(e.data.error)) : p[0](e.data.ok); };
+  w.onerror = e => { for (const p of waiting.values()) p[1](new Error(e.message || 'the worker stopped')); waiting.clear(); };
+  return (op, more = {}, take = []) => new Promise((ok, bad) => { const id = next++; waiting.set(id, [ok, bad]); w.postMessage({ id, op, ...more }, take); });
+}
+const namer = helper(), edger = helper();
 async function cached(url, label) {
   // The model file from this phone's cache, else downloaded once (with progress) and kept.
   let cache = null;
@@ -149,7 +173,7 @@ async function ready() {
     } catch (e) { status(`Your collection did not load (${e.message || e}); naming issues still works.`); }
   }
   for (const [model, label] of [['dino', 'the first model'], ['siglip', 'the second model']])
-    sessions[model] = await ort.InferenceSession.create(await cached(DATA.builds[model], label), { executionProviders: ['wasm'] });
+    { const file = new Uint8Array(await cached(DATA.builds[model], label)); status(`Starting ${label}…`); await namer('model', { name: model, file }, [file.buffer]); }
 }
 // The models' input: the scanned area letterboxed onto a gray square, scaled to 0-1 and normalized, as measured.
 function input(src, sx, sy, sw, sh, model) {
@@ -160,12 +184,10 @@ function input(src, sx, sy, sw, sh, model) {
   g.drawImage(src, sx, sy, sw, sh, Math.round((n - w) / 2), Math.round((n - h) / 2), w, h);
   const px = g.getImageData(0, 0, n, n).data, [mean, std] = DATA.mean_std[model], out = new Float32Array(3 * n * n);
   for (let i = 0; i < n * n; i++) for (let k = 0; k < 3; k++) out[k * n * n + i] = (px[i * 4 + k] / 255 - mean[k]) / std[k];
-  return new ort.Tensor('float32', out, [1, 3, n, n]);
+  return out;
 }
 async function embed(src, box, model) {
-  const r = await sessions[model].run({ pixel_values: input(src, ...box, model) });
-  const t = r.pooler_output || r.last_hidden_state, d = t.dims[t.dims.length - 1];
-  const v = Float32Array.from(t.data.subarray(0, d));            // DINOv2: the first (CLS) token; SigLIP: the pooled vector
+  const pixels = input(src, ...box, model), v = await namer('embed', { name: model, pixels, n: DATA.size }, [pixels.buffer]);
   let s = 0; for (const x of v) s += x * x; s = Math.sqrt(s) || 1;
   return v.map(x => x / s);
 }
@@ -237,7 +259,7 @@ function result({ order, tier }) {
 }
 // The result sheet goes away (back to the camera) by Scan another, or by swiping it down from its top: past 100 px, or a
 // quick flick; a shorter drag springs back.
-function putAway() { const sh = $('sheet'); sh.hidden = true; sh.style.transition = sh.style.transform = ''; status(''); }
+function putAway() { const sh = $('sheet'); sh.hidden = true; sh.style.transition = sh.style.transform = ''; status(''); $('still').hidden = true; }
 (() => {
   const sh = $('sheet'); let y0 = null, t0 = 0, dy = 0;
   sh.addEventListener('touchstart', e => {
@@ -263,21 +285,8 @@ function putAway() { const sh = $('sheet'); sh.hidden = true; sh.style.transitio
 // 80% -> 90% from a library photo; "sure" answers 24% -> 70% and 6% -> 67%, still right over 99% of the time. Loaded
 // after the models (10 MB, cached by the browser); until then, or when no comic-shaped outline is found, the picture
 // is named as it is.
-let CV = null;
-function loadEdges(v) {
-  const add = src => new Promise((ok, bad) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = bad; document.head.append(s); });
-  return add('https://cdn.jsdelivr.net/npm/@techstark/opencv-js@4.10.0-release.1/dist/opencv.js')
-    .then(() => add('scan/edges.js?v=' + v))
-    // OpenCV.js's module is thenable (Emscripten's Module.then): resolving a promise with it, or awaiting it, unwraps it
-    // forever and hangs the page (2026-11-25). Wait for it to be ready, then keep it, never passing it to a promise.
-    .then(() => new Promise(ok => {
-      const c = window.cv, done = m => { CV = m; ok(); };
-      if (c && c.Mat) return done(c);
-      const t = setInterval(() => { if (c && c.Mat) { clearInterval(t); done(c); } }, 100);
-      if (c) c.onRuntimeInitialized = () => { clearInterval(t); done(c); };
-    }))
-    .catch(() => { CV = null; });
-}
+let EDGES = false;
+const loadEdges = () => edger('edges').then(() => { EDGES = true; aim(); }).catch(() => { EDGES = false; });
 const EDGE_LONG = 1600;              // px, long side the edges are found at (the study's query pictures)
 function region(src, box) {          // the scanned area as a canvas, at most EDGE_LONG on its long side
   const [sx, sy, sw, sh] = box, s = Math.min(1, EDGE_LONG / Math.max(sw, sh)), c = document.createElement('canvas');
@@ -285,24 +294,68 @@ function region(src, box) {          // the scanned area as a canvas, at most ED
   const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(src, sx, sy, sw, sh, 0, 0, c.width, c.height);
   return c;
 }
+const pixelsOf = c => c.getContext('2d').getImageData(0, 0, c.width, c.height);
+const painted = () => new Promise(ok => requestAnimationFrame(() => setTimeout(ok)));       // once the screen shows the last change
+// The picture is taken at the tap and kept on screen: the phone can move, and both models see the same one.
+function take(src, w, h, whole) {
+  const c = $('still'); c.width = w; c.height = h; c.getContext('2d').drawImage(src, 0, 0, w, h);
+  c.classList.toggle('whole', !!whole); c.hidden = false;
+  return c;
+}
+let busy = false;
 async function scanFrom(src, box) {
-  $('shoot').disabled = true; status('Looking…');
+  if (busy) return;
+  busy = true; say('none'); document.body.classList.add('scanning');
+  $('shoot').disabled = true; $('shoot').setAttribute('aria-label', 'Scanning'); $('hint').textContent = 'Got it. You can lower the phone'; status('Finding the cover…');
+  try { navigator.vibrate && navigator.vibrate(30); } catch (e) {}                          // where the phone lets a page do it
   try {
     const t0 = performance.now();
+    await painted();
     let edges = false;
-    if (CV && window.ScanEdges) {
+    if (EDGES) {
       try {
-        const area = region(src, box), q = ScanEdges.find(CV, area);
-        if (q) { const flat = ScanEdges.flatten(CV, area, q); src = flat; box = [0, 0, flat.width, flat.height]; edges = true; }
+        const flat = await edger('flatten', { img: pixelsOf(region(src, box)) });
+        if (flat) {
+          const c = document.createElement('canvas'); c.width = flat.width; c.height = flat.height;
+          c.getContext('2d').putImageData(new ImageData(flat.data, flat.width, flat.height), 0, 0);
+          src = c; box = [0, 0, c.width, c.height]; edges = true;
+        }
       } catch (e) { /* named as it is */ }
     }
-    const qs = { dino: await embed(src, box, 'dino'), siglip: await embed(src, box, 'siglip') };
-    const r = rank(qs);
-    status(`${Math.round(performance.now() - t0)} ms${edges ? '' : ' · edges not found'}`);
-    window.lastScan = { order: r.order.slice(0, 5).map(i => DATA.issues[i].t), tier: r.tier, top: r.sims.get(r.order[0]), edges };   // for testing
+    status('Reading the artwork…');
+    const dino = await embed(src, box, 'dino');
+    status(`Comparing with ${DATA.issues.length.toLocaleString()} issues…`);
+    const r = rank({ dino, siglip: await embed(src, box, 'siglip') });
+    status('');
+    window.lastScan = { order: r.order.slice(0, 5).map(i => DATA.issues[i].t), tier: r.tier, top: r.sims.get(r.order[0]), edges, ms: Math.round(performance.now() - t0) };   // for testing
     result(r);
-  } catch (e) { status('Could not scan: ' + e.message); }
-  $('shoot').disabled = false;
+  } catch (e) { status('Could not scan: ' + e.message); $('still').hidden = true; }
+  busy = false; document.body.classList.remove('scanning'); $('shoot').disabled = !cam; $('shoot').removeAttribute('aria-label'); say('none');
+}
+// Aiming: a few times a second the worker looks for the comic in and just around the box (studies/scan_ready.py, the
+// owner's photos: never ready for a cover that ran past the box, was off center or had no edges in view; ready for 75%
+// of covers that fit, at each look). Ready holds through one look that misses. It only advises: Scan always works.
+const SAY = { none: 'Fit the whole cover inside the box', closer: 'Move closer', back: 'Move back: the cover runs past the box',
+              center: 'Center the cover in the box', ready: 'Whole cover in view: tap Scan' };
+let aimed = 'none', missed = 0;
+function say(state) {
+  if (state !== 'ready' && aimed === 'ready' && !busy && ++missed < 2) return;
+  missed = 0; aimed = state;
+  document.body.classList.toggle('ready', state === 'ready' && !$('shoot').disabled);
+  if (!busy && $('hint').textContent !== SAY[state]) $('hint').textContent = SAY[state];
+}
+const aimer = document.createElement('canvas'); aimer.width = 338; aimer.height = 496;
+async function aim() {
+  const v = $('video');
+  if (cam && EDGES && !busy && !document.hidden && $('sheet').hidden && $('view').hidden && v.videoWidth && !$('shoot').disabled) {
+    try {
+      const [x, y, w, h] = boxInVideo(), m = ScanAim.MARGIN, g = aimer.getContext('2d', { willReadFrequently: true });
+      g.drawImage(v, x - m * w, y - m * h, w * (1 + 2 * m), h * (1 + 2 * m), 0, 0, aimer.width, aimer.height);
+      const q = await edger('aim', { img: pixelsOf(aimer) });
+      if (!busy) say(ScanAim.judge(q, aimer.width, aimer.height));
+    } catch (e) { /* this look is skipped */ }
+  }
+  setTimeout(aim, 150);
 }
 // The guide box in the video's own pixels (the video fills the screen, cropped to cover it).
 function boxInVideo() {
@@ -430,24 +483,26 @@ addEventListener('keydown', e => {
   if (e.key === 'Escape') closeView();
   else if (!view.hidden && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { e.preventDefault(); step(e.key === 'ArrowRight' ? 1 : -1); }
 });
-$('shoot').addEventListener('click', () => scanFrom($('video'), boxInVideo()));
+$('shoot').addEventListener('click', () => { const v = $('video'); if (!busy && v.videoWidth) scanFrom(take(v, v.videoWidth, v.videoHeight), boxInVideo()); });
 $('file').addEventListener('change', async e => {
   const f = e.target.files[0]; if (!f) return;
   const img = new Image(); img.src = URL.createObjectURL(f); await img.decode();
+  if (busy) return;
+  const k = Math.min(1, 2400 / Math.max(img.naturalWidth, img.naturalHeight)); take(img, Math.round(img.naturalWidth * k), Math.round(img.naturalHeight * k), true);
   scanFrom(img, [0, 0, img.naturalWidth, img.naturalHeight]);
   e.target.value = '';
 });
+let cam = null;
 (async () => {
-  let cam = null;
   try {
     cam = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
     $('video').srcObject = cam;
   } catch (e) { status('No camera here (or not allowed): use Choose a photo.'); }
   try {
     await ready();
-    loadEdges(new URLSearchParams(location.search).get('v') || '');
+    loadEdges();
     $('shoot').disabled = !cam;
-    status(cam ? `Ready · ${DATA.issues.length.toLocaleString()} issues` : 'Ready: use Choose a photo.');
+    status(cam ? '' : 'Ready: use Choose a photo.');
   } catch (e) { status('Could not get ready: ' + e.message); }
 })();
 </script>

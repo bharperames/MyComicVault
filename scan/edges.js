@@ -4,11 +4,12 @@
 // guide-box shot, 80.0% -> 90.4% from a library photo, its "sure" answers 24% -> 70% and 6% -> 67%; the same study
 // runs this file in headless Chromium (find --js) to check the port gives the same.
 //
-//   ScanEdges.find(cv, canvasOrImage) -> [[x, y] x4] (top-left, top-right, bottom-right, bottom-left) in its pixels, or null
-//   ScanEdges.flatten(cv, source, quad, height) -> a canvas of the comic, flattened (0.68 wide per 1 tall)
+//   ScanEdges.find(cv, canvas, image or ImageData, ScanEdges.QUICK?) -> [[x, y] x4] (top-left, top-right, bottom-right, bottom-left) in its pixels, or null
+//   ScanEdges.flattened(cv, source, quad, height) -> {data, width, height}: the comic, flattened (0.68 wide per 1 tall)
 (function (root) {
   'use strict';
-  const WORK = 800, MASK_WORK = 1000, BORDER = 0.04, BG_SIGMA = 4.0, GROW = 0.02, AGREE = 0.03, SHAPES = [1.30, 1.60];
+  const FULL = { work: 800, mask: 1000 }, QUICK = { work: 300, mask: 300 };      // px, long side: naming a comic; aiming
+  const BORDER = 0.04, BG_SIGMA = 4.0, GROW = 0.02, AGREE = 0.03, SHAPES = [1.30, 1.60];
 
   // ---- small helpers ------------------------------------------------------------------------------------------
   const hyp = (x, y) => Math.sqrt(x * x + y * y);
@@ -42,6 +43,9 @@
     return [[A / det, -(b * i - c * h) / det, (b * f - c * e) / det], [B / det, (a * i - c * g) / det, -(a * f - c * d) / det], [C / det, -(a * h - b * g) / det, (a * e - b * d) / det]];
   }
   function matFrom(cv, source) {          // an RGB Mat of a canvas or image
+    if (source.data && !source.getContext) {                  // ImageData: a worker has no canvas of the page's
+      const rgba = cv.matFromImageData(source), rgb = new cv.Mat(); cv.cvtColor(rgba, rgb, cv.COLOR_RGBA2RGB); rgba.delete(); return rgb;
+    }
     let c = source;
     if (!(source instanceof HTMLCanvasElement)) {
       c = document.createElement('canvas'); c.width = source.naturalWidth || source.videoWidth || source.width; c.height = source.naturalHeight || source.videoHeight || source.height;
@@ -58,8 +62,8 @@
   const ones = (cv, k) => cv.Mat.ones(k, k, cv.CV_8U);
 
   // ---- trim.object_mask: everything unlike the table, the table learned from the picture's border ---------------
-  function objectMask(cv, rgb) {
-    const [small, s] = resized(cv, rgb, MASK_WORK, cv.INTER_AREA);
+  function objectMask(cv, rgb, size) {
+    const [small, s] = resized(cv, rgb, size.mask, cv.INTER_AREA);
     const bl = new cv.Mat(); cv.GaussianBlur(small, bl, new cv.Size(5, 5), 0); small.delete();
     const labM = new cv.Mat(); cv.cvtColor(bl, labM, cv.COLOR_RGB2Lab); bl.delete();
     const sh = labM.rows, sw = labM.cols, lab = labM.data, b = Math.max(4, Math.round(BORDER * Math.min(sh, sw)));
@@ -262,12 +266,12 @@
   }
 
   // ---- local_read.find_comic --------------------------------------------------------------------------------
-  function findComic(cv, rgb, obj0) {
-    const [small, s] = resized(cv, rgb, WORK, cv.INTER_AREA), sh = small.rows, sw = small.cols;
+  function findComic(cv, rgb, obj0, size) {
+    const [small, s] = resized(cv, rgb, size.work, cv.INTER_AREA), sh = small.rows, sw = small.cols;
     const obj = new cv.Mat(); cv.resize(obj0, obj, new cv.Size(sw, sh), 0, 0, cv.INTER_NEAREST);
     const gc = new cv.Mat(sh, sw, cv.CV_8U, new cv.Scalar(cv.GC_PR_BGD)), g = gc.data, o = obj.data;
     for (let i = 0; i < sh * sw; i++) if (o[i] > 0) g[i] = cv.GC_PR_FGD;
-    const core = new cv.Mat(), k41 = ones(cv, 41); cv.erode(obj, core, k41); k41.delete();
+    const core = new cv.Mat(), k41 = ones(cv, 2 * Math.round(20 * size.work / FULL.work) + 1); cv.erode(obj, core, k41); k41.delete();
     const cc = new cv.Mat(), stats = new cv.Mat(), cent = new cv.Mat();
     const n = cv.connectedComponentsWithStats(core, cc, stats, cent);
     if (n > 1) {
@@ -342,26 +346,26 @@
     return r >= 0.60 && r <= 0.82 && area >= 0.12 && area <= 0.9;
   }
 
-  function find(cv, source) {
+  function find(cv, source, size = FULL) {
     const rgb = matFrom(cv, source);
     try {
-      const [obj, s] = objectMask(cv, rgb);
-      let q = findComic(cv, rgb, obj);
+      const [obj, s] = objectMask(cv, rgb, size);
+      let q = findComic(cv, rgb, obj, size);
       if (q) q = locate(cv, obj, s, q);
       obj.delete();
       return q && comicShaped(q, rgb.cols, rgb.rows) ? orderCorners(q) : null;
     } finally { rgb.delete(); }
   }
-  function flatten(cv, source, quad, height = 1000) {
+  function flattened(cv, source, quad, height = 1000) {          // as {data, width, height}, RGBA
     const W = Math.round(height * 0.68), rgb = matFrom(cv, source), out = new cv.Mat();
     const src = cv.matFromArray(4, 1, cv.CV_32FC2, orderCorners(quad).flat());
     const dst = cv.matFromArray(4, 1, cv.CV_32FC2, [0, 0, W - 1, 0, W - 1, height - 1, 0, height - 1]);
     const M = cv.getPerspectiveTransform(src, dst);
     cv.warpPerspective(rgb, out, M, new cv.Size(W, height), cv.INTER_AREA);
-    const c = document.createElement('canvas'); c.width = W; c.height = height;
-    const rgba = new cv.Mat(); cv.cvtColor(out, rgba, cv.COLOR_RGB2RGBA); cv.imshow(c, rgba);
+    const rgba = new cv.Mat(); cv.cvtColor(out, rgba, cv.COLOR_RGB2RGBA);
+    const pic = { data: Uint8ClampedArray.from(rgba.data), width: W, height };
     [rgb, out, src, dst, M, rgba].forEach(m => m.delete());
-    return c;
+    return pic;
   }
-  root.ScanEdges = { find, flatten, comicShaped, orderCorners };
+  root.ScanEdges = { QUICK, find, flattened, comicShaped, orderCorners };
 })(typeof window !== 'undefined' ? window : globalThis);
