@@ -129,8 +129,8 @@ body.scanning .pick { visibility: hidden; } body.scanning .status { font-size: 1
 </div>
 <div class="sheet" id="sheet" hidden role="dialog" aria-label="Scan result"></div>
 <div class="view" id="view" hidden role="dialog" aria-modal="true" aria-label="Cover"><button class="x" id="view-x" type="button" aria-label="Close">✕</button><img id="view-img" alt=""><div class="cap" id="view-cap"></div><a class="buy" id="view-buy" target="_blank" rel="noopener">Find on eBay ↗</a></div>
-<script src="vault.js?v=20261206205448"></script>
-<script src="scan/aim.js?v=20261206205448"></script>
+<script src="vault.js?v=20261209085352"></script>
+<script src="scan/aim.js?v=20261209085352"></script>
 <script>
 // Scan a comic: the phone names the issue from the camera, on its own (no server). The two models (DINOv2-small
 // and SigLIP-base's vision tower, the builds studies/phone_onnx.py measured) come from Hugging Face once and are kept
@@ -139,7 +139,7 @@ const $ = id => document.getElementById(id), status = t => { $('status').textCon
 let DATA, VEC, rows;
 // A worker (scan/worker.js) that answers ask(op, {...}, what it may take over): the page itself never does the heavy work.
 function helper() {
-  const w = new Worker('scan/worker.js?v=20261206205448'), waiting = new Map(); let next = 0;
+  const w = new Worker('scan/worker.js?v=20261209085352'), waiting = new Map(); let next = 0;
   w.onmessage = e => { const p = waiting.get(e.data.id); waiting.delete(e.data.id); if (p) e.data.error ? p[1](new Error(e.data.error)) : p[0](e.data.ok); };
   w.onerror = e => { for (const p of waiting.values()) p[1](new Error(e.message || 'the worker stopped')); waiting.clear(); };
   return (op, more = {}, take = []) => new Promise((ok, bad) => { const id = next++; waiting.set(id, [ok, bad]); w.postMessage({ id, op, ...more }, take); });
@@ -226,7 +226,7 @@ const onDraw = () => { useBtn.hidden = !pickFrom || shown[at] === pickFrom.curre
 useBtn.addEventListener('click', e => { e.stopPropagation(); const k = shown[at]; closeView(); pickFrom.pick(k); });
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function ownLine(it) {
-  if (it.own) return `<span class="own have">You have ${it.own}${it.g ? ` · best ${esc(it.g)}${it.ai ? ' (AI)' : ''}` : ' · not graded'}</span>`;
+  if (it.own) return `<span class="own have">You have ${it.own}${it.g ? ` · best ${esc(it.g)}${it.ai ? ' (AI)' : ''}` : it.lr ? ' · low grade reader copy' : ' · not graded'}</span>`;
   return `<span class="own miss">${it.miss ? 'Missing from your collection' : "You don't have it"}</span>`;
 }
 // The issue's low / mid / high grade value (Key Collector's, else the median of copies sold in that grade range).
@@ -366,6 +366,7 @@ function boxInVideo() {
 // The cover viewer (shared by the list and the scan). A page defines shown (the covers), viewOf(cover) ->
 // {src, alt, cap} and onDraw(), and opens it with openView(cover). Tapping a cover opens it here. It closes with the ✕, a tap on it, Esc, or Back (which closes it rather than
 // leaving the page: opening pushes one history entry, closing pops it; moving between covers adds none).
+let onTap = null, onShut = null;                  // a page's own: what a single tap does instead of closing, and what closing ends (reading a book)
 const view = document.getElementById('view'), vimg = document.getElementById('view-img'), vcap = document.getElementById('view-cap'), vbuy = document.getElementById('view-buy');
 // eBay's listing search (auctions and Buy It Now, in Comic Books & Memorabilia) for a title like "Classics Illustrated #1 [HRN 36]":
 // the series and the number, without the printing mark (web/catalog.py ebay_query, the same words).
@@ -377,10 +378,11 @@ function ebay(t) {
 function draw() {
   zoomReset();
   const v = viewOf(shown[at]);
-  vimg.src = v.src; vimg.alt = v.alt;
+  if (v.src) vimg.src = v.src; else vimg.removeAttribute('src');      // a book's page still on its way
+  vimg.alt = v.alt;
   vcap.textContent = v.cap + (shown.length > 1 ? ` · ${at + 1} of ${shown.length}` : '');
-  vbuy.hidden = !v.buy; if (v.buy) vbuy.href = v.buy;
-  for (const k of [at - 1, at + 1]) if (shown[k]) new Image().src = viewOf(shown[k]).src;   // the neighbors, ready for a swipe
+  vbuy.hidden = !v.buy; if (v.buy) vbuy.href = v.buy; vbuy.textContent = v.link || 'Find on eBay ↗';
+  for (const k of [at - 1, at + 1]) if (shown[k] && viewOf(shown[k]).src) new Image().src = viewOf(shown[k]).src;   // the neighbors, ready for a swipe
   onDraw();
 }
 function openView(b) {
@@ -466,7 +468,7 @@ function up(e) {
     return;
   }
   lastTap = now;
-  if (zs === 1) tapTimer = setTimeout(() => { if (lastTap === now) closeView(); }, 300);   // a single tap closes (at normal size)
+  if (zs === 1) tapTimer = setTimeout(() => { if (lastTap === now) { if (onTap) onTap(e.clientX); else closeView(); } }, 300);   // a single tap closes (at normal size)
 }
 let tapTimer = 0;
 view.addEventListener('pointerup', up);
@@ -475,7 +477,7 @@ function pullBack() {
   vimg.animate([{ transform: vimg.style.transform }, { transform: 'none' }], { duration: 180, easing: 'ease-out' });
   vimg.style.transform = ''; view.style.background = '';
 }
-function shut() { view.hidden = true; vimg.removeAttribute('src'); view.style.background = ''; document.body.style.overflow = ''; zoomReset(); }
+function shut() { view.hidden = true; vimg.removeAttribute('src'); view.style.background = ''; document.body.style.overflow = ''; zoomReset(); clearTimeout(tapTimer); if (onShut) onShut(); }
 function closeView() { if (view.hidden) return; if (history.state && history.state.view) history.back(); else shut(); }
 addEventListener('popstate', () => { if (!view.hidden) shut(); });
 document.getElementById('view-x').addEventListener('click', e => { e.stopPropagation(); closeView(); });
