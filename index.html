@@ -94,9 +94,11 @@ footer { text-align: center; font-size: 14px; color: var(--note); padding: 0 16p
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 .view[hidden] { display: none; }
 .view { touch-action: none; }          /* the viewer zooms and pans the cover itself; the page never zooms */
-.view img { max-width: 100%; max-height: calc(100% - 56px); object-fit: contain; transform-origin: 50% 50%; will-change: transform; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+/* The cover takes what the caption and link leave (flex), so the column never outgrows the screen: a fixed allowance
+   (56 px, against their 74) cut the cover's top edge and the link's foot off on every phone. */
+.view img { flex: 0 1 auto; min-height: 0; max-width: 100%; max-height: 100%; object-fit: contain; transform-origin: 50% 50%; will-change: transform; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .view .cap { color: #fff; font-size: 15px; padding: 8px 16px; text-align: center; }
-.view .x { position: absolute; top: calc(10px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right)); width: 48px; height: 48px;
+.view .x { position: absolute; z-index: 1; top: calc(10px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right)); width: 48px; height: 48px;
   border-radius: 50%; border: 2px solid #fff; background: rgba(0, 0, 0, .7); color: #fff; font: 700 24px/1 -apple-system, sans-serif; cursor: pointer; }
 .view .x:focus-visible { outline: 3px solid #9cc3ff; outline-offset: 2px; }
 .view .buy { color: #9cc3ff; font-size: 15px; font-weight: 700; padding: 4px 16px 10px; text-decoration: underline; }
@@ -118,12 +120,12 @@ footer { text-align: center; font-size: 14px; color: var(--note); padding: 0 16p
 </header>
 <main id="list"></main>
 <div class="view" id="view" hidden role="dialog" aria-modal="true" aria-label="Cover"><button class="x" id="view-x" type="button" aria-label="Close">✕</button><img id="view-img" alt=""><div class="cap" id="view-cap"></div><a class="buy" id="view-buy" target="_blank" rel="noopener">Find on eBay ↗</a></div>
-<footer>Pick a series in the menu for just that series (or type it in quotes: <b>"uncle scrooge"</b>). Missing: the issues you lack in the series you collect, by the catalog's scan. <span class="snap">Snapshot of the collection, December 9, 2026.</span> Values are each issue's low / mid / high grade: Key Collector's estimate, else the median of copies sold in that grade range (eBay and Heritage, via PriceCharting); grades marked AI are estimates from photos. The grade menu counts only copies at that grade or better as had, in Have and in Missing alike.<span class="ver">Version 2026-12-09 08:53</span></footer>
-<script src="vault.js?v=20261209085352"></script>
+<footer>Pick a series in the menu for just that series (or type it in quotes: <b>"uncle scrooge"</b>). Missing: the issues you lack in the series you collect, by the catalog's scan. <span class="snap">Snapshot of the collection, December 18, 2026.</span> Values are each issue's low / mid / high grade: Key Collector's estimate, else the median of copies sold in that grade range (eBay and Heritage, via PriceCharting); grades marked AI are estimates from photos. The grade menu counts only copies at that grade or better as had, in Have and in Missing alike.<span class="ver">Version 2026-12-18 10:52</span></footer>
+<script src="vault.js?v=20261218105201"></script>
 <script>
 // A Home Screen icon keeps its own saved copy of this page and may never ask for a new one. On opening, ask
 // for version.txt past every cache; when a newer snapshot is published, load it at an address no saved copy has.
-const VERSION = '20261209085352';
+const VERSION = '20261218105201';
 fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : VERSION).then(v => {
   v = v.trim();
   if (v && v > VERSION && new URLSearchParams(location.search).get('v') !== v) location.replace(`./?v=${v}${location.hash}`);
@@ -152,7 +154,7 @@ function settings() {
   const when = t => t ? new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : 'Not yet';
   const draw = () => {
     const rows = [['Collection updated', opened ? when(opened.made) : 'Not loaded'], ['Last synced on this phone', when(MCVault.synced())],
-      ['Comics you have', opened ? opened.have.toLocaleString() : '—'], ['App version', '2026-12-09 08:53']];
+      ['Comics you have', opened ? opened.have.toLocaleString() : '—'], ['App version', '2026-12-18 10:52']];
     d.querySelector('.set-list').innerHTML = rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
   };
   open.hidden = false;
@@ -290,11 +292,13 @@ let zs = 1, zx = 0, zy = 0;                       // scale and offset of the cov
 const pts = new Map();                             // pointers down: id -> {x, y}
 let g0 = null, moved = false, lastTap = 0, swiped = false;
 function apply() {
-  const r = vimg.getBoundingClientRect(), w = r.width / zs, h = r.height / zs;     // the cover's size unzoomed
+  const w = vimg.offsetWidth, h = vimg.offsetHeight;      // the cover's size unzoomed (its screen box lags a new zoom: a double tap zoomed the middle)
   const mx = Math.max(0, (w * zs - innerWidth) / 2 + 20), my = Math.max(0, (h * zs - innerHeight) / 2 + 20);
   zx = Math.max(-mx, Math.min(mx, zx)); zy = Math.max(-my, Math.min(my, zy));          // never dragged off screen
   vimg.style.transform = zs > 1.001 ? `translate(${zx}px, ${zy}px) scale(${zs})` : '';
 }
+// The screen changed size (a foldable folded or opened, the phone turned): keep a zoomed cover on screen.
+addEventListener('resize', () => { if (!view.hidden && zs > 1.001) apply(); });
 function zoomReset() { zs = 1; zx = zy = 0; vimg.style.transform = ''; }
 function zoomAt(s, cx, cy, from) {                 // scale to s keeping the screen point (cx, cy) where it was
   const r = vimg.getBoundingClientRect(), ox = r.left + r.width / 2 - zx, oy = r.top + r.height / 2 - zy;   // the cover's center, unshifted
