@@ -120,12 +120,12 @@ footer { text-align: center; font-size: 14px; color: var(--note); padding: 0 16p
 </header>
 <main id="list"></main>
 <div class="view" id="view" hidden role="dialog" aria-modal="true" aria-label="Cover"><button class="x" id="view-x" type="button" aria-label="Close">✕</button><img id="view-img" alt=""><div class="cap" id="view-cap"></div><a class="buy" id="view-buy" target="_blank" rel="noopener">Find on eBay ↗</a></div>
-<footer>Pick a series in the menu for just that series (or type it in quotes: <b>"uncle scrooge"</b>). Missing: the issues you lack in the series you collect, by the catalog's scan. <span class="snap">Snapshot of the collection, December 18, 2026.</span> Values are each issue's low / mid / high grade: Key Collector's estimate, else the median of copies sold in that grade range (eBay and Heritage, via PriceCharting); grades marked AI are estimates from photos. The grade menu counts only copies at that grade or better as had, in Have and in Missing alike.<span class="ver">Version 2026-12-18 10:52</span></footer>
-<script src="vault.js?v=20261218105201"></script>
+<footer>Pick a series in the menu for just that series (or type it in quotes: <b>"uncle scrooge"</b>). Missing: the issues you lack in the series you collect, by the catalog's scan. <span class="snap">Snapshot of the collection, December 18, 2026.</span> Values are each issue's low / mid / high grade: Key Collector's estimate, else the median of copies sold in that grade range (eBay and Heritage, via PriceCharting); grades marked AI are estimates from photos. The grade menu counts only copies at that grade or better as had, in Have and in Missing alike.<span class="ver">Version 2026-12-18 20:22</span></footer>
+<script src="vault.js?v=20261218202237"></script>
 <script>
 // A Home Screen icon keeps its own saved copy of this page and may never ask for a new one. On opening, ask
 // for version.txt past every cache; when a newer snapshot is published, load it at an address no saved copy has.
-const VERSION = '20261218105201';
+const VERSION = '20261218202237';
 fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : VERSION).then(v => {
   v = v.trim();
   if (v && v > VERSION && new URLSearchParams(location.search).get('v') !== v) location.replace(`./?v=${v}${location.hash}`);
@@ -154,7 +154,7 @@ function settings() {
   const when = t => t ? new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : 'Not yet';
   const draw = () => {
     const rows = [['Collection updated', opened ? when(opened.made) : 'Not loaded'], ['Last synced on this phone', when(MCVault.synced())],
-      ['Comics you have', opened ? opened.have.toLocaleString() : '—'], ['App version', '2026-12-18 10:52']];
+      ['Comics you have', opened ? opened.have.toLocaleString() : '—'], ['App version', '2026-12-18 20:22']];
     d.querySelector('.set-list').innerHTML = rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
   };
   open.hidden = false;
@@ -291,25 +291,41 @@ function step(d) {
 let zs = 1, zx = 0, zy = 0;                       // scale and offset of the cover
 const pts = new Map();                             // pointers down: id -> {x, y}
 let g0 = null, moved = false, lastTap = 0, swiped = false;
-function apply() {
-  const w = vimg.offsetWidth, h = vimg.offsetHeight;      // the cover's size unzoomed (its screen box lags a new zoom: a double tap zoomed the middle)
-  const mx = Math.max(0, (w * zs - innerWidth) / 2 + 20), my = Math.max(0, (h * zs - innerHeight) / 2 + 20);
-  zx = Math.max(-mx, Math.min(mx, zx)); zy = Math.max(-my, Math.min(my, zy));          // never dragged off screen
-  vimg.style.transform = zs > 1.001 ? `translate(${zx}px, ${zy}px) scale(${zs})` : '';
+// The cover's center unzoomed (its layout box; a transform does not move it) and the picture's size in that box
+// (object-fit: contain can leave bars beside it, which are not the cover).
+function center() { return { x: vimg.offsetLeft + vimg.offsetWidth / 2, y: vimg.offsetTop + vimg.offsetHeight / 2 }; }
+function picSize() {
+  const w = vimg.offsetWidth, h = vimg.offsetHeight, nw = vimg.naturalWidth, nh = vimg.naturalHeight;
+  if (!nw || !nh) return { w, h };
+  const k = Math.min(w / nw, h / nh); return { w: nw * k, h: nh * k };
+}
+// An offset kept so a cover bigger than the screen covers it edge to edge, and a smaller one stays all on it.
+function bound(v, half, c, screen) { const a = half - c, b = screen - c - half; return Math.max(Math.min(a, b), Math.min(Math.max(a, b), v)); }
+// Draw the cover at (zs, zx, zy). soft: fingers are down, so past an edge it gives a little (rubber band) and the offset
+// is left as the gesture made it; else it is put back inside the screen, sliding there when anim.
+function paint(soft = false, anim = false) {
+  let x = zx, y = zy;
+  if (zs > 1.001) {
+    const c = center(), p = picSize();
+    const bx = bound(zx, p.w * zs / 2, c.x, view.clientWidth), by = bound(zy, p.h * zs / 2, c.y, view.clientHeight);
+    if (soft) { x = bx + (zx - bx) * .3; y = by + (zy - by) * .3; } else { zx = x = bx; zy = y = by; }
+  } else if (!soft) { zs = 1; zx = zy = 0; }
+  const t = zs > 1.001 ? `translate(${x}px, ${y}px) scale(${zs})` : '';
+  if (anim) vimg.animate([{ transform: vimg.style.transform || 'none' }, { transform: t || 'none' }], { duration: 180, easing: 'ease-out' });
+  vimg.style.transform = t;
 }
 // The screen changed size (a foldable folded or opened, the phone turned): keep a zoomed cover on screen.
-addEventListener('resize', () => { if (!view.hidden && zs > 1.001) apply(); });
+addEventListener('resize', () => { if (!view.hidden && zs > 1.001) paint(); });
 function zoomReset() { zs = 1; zx = zy = 0; vimg.style.transform = ''; }
-function zoomAt(s, cx, cy, from) {                 // scale to s keeping the screen point (cx, cy) where it was
-  const r = vimg.getBoundingClientRect(), ox = r.left + r.width / 2 - zx, oy = r.top + r.height / 2 - zy;   // the cover's center, unshifted
-  const f = s / from.s;
-  zx = (cx - ox) - (cx - ox - from.x) * f; zy = (cy - oy) - (cy - oy - from.y) * f; zs = s;
-  if (zs <= 1.001) { zs = 1; zx = zy = 0; }
-  apply();
+// Scale to s so the spot of the cover that was under screen point a (in state from) is under screen point b.
+function zoomTo(s, from, a, b) {
+  const c = center(), f = s / from.s;
+  zs = s; zx = b.x - c.x - (a.x - c.x - from.x) * f; zy = b.y - c.y - (a.y - c.y - from.y) * f;
 }
 const mid = () => { const [a, b] = [...pts.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) }; };
 view.addEventListener('pointerdown', e => {
   if (e.target.closest('button, a')) return;      // the viewer's own buttons and link (close, eBay, a page's extras) are not gestures
+  for (const a of vimg.getAnimations()) a.finish();
   pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
   try { view.setPointerCapture(e.pointerId); } catch (err) { /* keep going without capture */ }
   const m = pts.size === 2 ? mid() : null;
@@ -320,14 +336,13 @@ view.addEventListener('pointermove', e => {
   if (!pts.has(e.pointerId) || !g0) return;
   pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pts.size === 2 && g0.m) {
-    const m = mid();
-    zoomAt(Math.max(1, Math.min(6, g0.s * m.d / g0.m.d)), m.x, m.y, g0);
-    zx += m.x - g0.m.x; zy += m.y - g0.m.y; apply();
+    const m = mid();                               // the spot first under the fingers stays under them as they spread and move
+    zoomTo(Math.max(1, Math.min(6, g0.s * m.d / g0.m.d)), g0, g0.m, m); paint(true);
     moved = true;
   } else if (pts.size === 1) {
     const dx = e.clientX - g0.px, dy = e.clientY - g0.py;
     if (Math.hypot(dx, dy) > 8) moved = true;
-    if (zs > 1) { zx = g0.x + dx; zy = g0.y + dy; apply(); }
+    if (zs > 1) { zx = g0.x + dx; zy = g0.y + dy; paint(true); }
     else if (dy > 0 && dy > Math.abs(dx)) {        // pulled down at normal size: the cover follows, the black thins
       vimg.style.transform = `translateY(${dy}px)`; view.style.background = `rgba(0, 0, 0, ${Math.max(.3, 1 - dy / 400)})`;
     }
@@ -340,7 +355,9 @@ function up(e) {
   if (pts.size === 1) {                            // a pinch became a one-finger pan
     const [p] = pts.values(); g0 = { s: zs, x: zx, y: zy, px: p.x, py: p.y, m: null, t: Date.now() }; return;
   }
-  if (pts.size || !start || wasPinch) return;
+  if (pts.size) return;
+  if (wasPinch || zs > 1) paint(false, true);       // the fingers are off: the cover slides back inside the screen
+  if (!start || wasPinch) return;
   const dx = e.clientX - start.px, dy = e.clientY - start.py;
   if (zs === 1 && vimg.style.transform) {          // a pull down: far or fast enough closes, else the cover goes back
     if (dy > 100 || (dy > 40 && dy / (Date.now() - start.t) > .5)) { closeView(); return; }
@@ -353,7 +370,9 @@ function up(e) {
   const now = Date.now();
   if (now - lastTap < 300) {                       // double tap: zoom in on that spot, or back out
     lastTap = 0; clearTimeout(tapTimer);
-    if (zs > 1) zoomReset(); else zoomAt(2.5, e.clientX, e.clientY, { s: 1, x: 0, y: 0 });
+    const p = { x: e.clientX, y: e.clientY };
+    if (zs > 1) zs = 1; else zoomTo(2.5, { s: 1, x: 0, y: 0 }, p, p);
+    paint(false, true);
     return;
   }
   lastTap = now;
@@ -361,7 +380,7 @@ function up(e) {
 }
 let tapTimer = 0;
 view.addEventListener('pointerup', up);
-view.addEventListener('pointercancel', e => { pts.delete(e.pointerId); if (zs === 1) pullBack(); });
+view.addEventListener('pointercancel', e => { pts.delete(e.pointerId); if (pts.size) return; if (zs > 1) paint(false, true); else pullBack(); });
 function pullBack() {
   vimg.animate([{ transform: vimg.style.transform }, { transform: 'none' }], { duration: 180, easing: 'ease-out' });
   vimg.style.transform = ''; view.style.background = '';
