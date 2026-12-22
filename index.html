@@ -56,7 +56,9 @@ main { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr
 .tools .scanlink[hidden] + .gpick { grid-column: 1 / -1; }
 select.gpick { font-size: 16px; font-weight: 600; padding-top: 8px; padding-bottom: 8px; }   /* the series menu's look, its arrow too */
 select.gpick.on { border: 2px solid var(--accent); }              /* a grade picked: outlined, not filled like the scan button */
-.modes { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-top: 8px; align-items: stretch; }
+.modes { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; margin-top: 8px; align-items: stretch; }
+/* A phone: Have / Missing / All across, Best copy and Keys under them (three across cut "Missing" short at 390 px). */
+@media (max-width: 420px) { .modes { grid-template-columns: 1fr 1fr; } .modes .seg { grid-column: 1 / -1; } }
 .bestbtn { font: inherit; font-size: 16px; font-weight: 600; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--field-edge); background: var(--field); color: var(--text); cursor: pointer; }
 .bestbtn[aria-pressed="true"] { background: var(--accent); color: var(--bg); border-color: var(--accent); }
 /* How many copies: on the cover, in "Best copy" view. */
@@ -69,6 +71,9 @@ body.best-only .copies[hidden] { display: none; }        /* one copy counted at 
 .seg button + button { border-left: 1px solid var(--field-edge); }
 .seg button[aria-pressed="true"] { background: var(--accent); color: var(--bg); }
 .bestbtn.go { background: var(--ok); color: var(--on-ok); border-color: var(--ok); margin-top: 10px; }   /* the way to what you searched for */
+/* A key issue: why it is one, under its title. */
+.kn { font-size: 14px; font-weight: 600; color: var(--text); }
+.kn::before { content: "★ Key · "; font-weight: 800; }
 .g.low { background: var(--well); color: var(--text); border: 1px dashed var(--note); }
 footer .ver { display: block; margin-top: 6px; }
 footer { text-align: center; font-size: 14px; color: var(--note); padding: 0 16px 24px; }
@@ -117,17 +122,18 @@ footer { text-align: center; font-size: 14px; color: var(--note); padding: 0 16p
   <div class="tools"><a class="scanlink" id="scanlink" href="scan.html" hidden>📷 Scan a comic</a>
     <select class="gpick" id="gpick" aria-label="Count a copy as had only at this grade or better (Have and Missing)"></select></div>
   <div class="modes"><div class="seg" role="group" aria-label="Show"><button type="button" data-mode="all" aria-pressed="false">All</button><button type="button" data-mode="missing" aria-pressed="false">Missing</button><button type="button" data-mode="have" aria-pressed="true">Have</button></div>
-    <button type="button" class="bestbtn" id="one" aria-pressed="false" title="One card per issue: your best copy, with how many you have">Best copy</button></div>
+    <button type="button" class="bestbtn" id="one" aria-pressed="false" title="One card per issue: your best copy, with how many you have">Best copy</button>
+    <button type="button" class="bestbtn" id="keys" aria-pressed="false" title="Key issues only: first appearances and other keys, with the keys you lack of every series you have a copy in">Keys</button></div>
   <div class="countrow"><div class="count" id="count" role="status"></div><button type="button" id="settings" hidden>Settings</button></div>
 </header>
 <main id="list"></main>
 <div class="view" id="view" hidden role="dialog" aria-modal="true" aria-label="Cover"><button class="x" id="view-x" type="button" aria-label="Close">✕</button><img id="view-img" alt=""><div class="cap" id="view-cap"></div><div class="links"><a class="buy" id="view-price" target="_blank" rel="noopener" hidden></a><a class="buy" id="view-buy" target="_blank" rel="noopener">Find on eBay ↗</a></div></div>
-<footer>Pick a series in the menu for just that series (or type it in quotes: <b>"uncle scrooge"</b>). Missing: the issues you lack in the series you collect, by the catalog's scan. <span class="snap">Snapshot of the collection, December 20, 2026.</span> Values are each issue's low / mid / high grade: Key Collector's estimate, else the median of copies sold in that grade range (eBay and Heritage, via PriceCharting); grades marked AI are estimates from photos. The grade menu counts only copies at that grade or better as had, in Have and in Missing alike.<span class="ver">Version 2026-12-20 12:20</span></footer>
-<script src="vault.js?v=20261220122001"></script>
+<footer>Pick a series in the menu for just that series (or type it in quotes: <b>"uncle scrooge"</b>). Missing: the issues you lack in the series you collect, by the catalog's scan. <span class="snap">Snapshot of the collection, December 22, 2026.</span> Values are each issue's low / mid / high grade: Key Collector's estimate, else the median of copies sold in that grade range (eBay and Heritage, via PriceCharting); grades marked AI are estimates from photos. The grade menu counts only copies at that grade or better as had, in Have and in Missing alike.<span class="ver">Version 2026-12-22 13:06</span></footer>
+<script src="vault.js?v=20261222130649"></script>
 <script>
 // A Home Screen icon keeps its own saved copy of this page and may never ask for a new one. On opening, ask
 // for version.txt past every cache; when a newer snapshot is published, load it at an address no saved copy has.
-const VERSION = '20261220122001';
+const VERSION = '20261222130649';
 fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : VERSION).then(v => {
   v = v.trim();
   if (v && v > VERSION && new URLSearchParams(location.search).get('v') !== v) location.replace(`./?v=${v}${location.hash}`);
@@ -156,7 +162,7 @@ function settings() {
   const when = t => t ? new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : 'Not yet';
   const draw = () => {
     const rows = [['Collection updated', opened ? when(opened.made) : 'Not loaded'], ['Last synced on this phone', when(MCVault.synced())],
-      ['Comics you have', opened ? opened.have.toLocaleString() : '—'], ['App version', '2026-12-20 12:20']];
+      ['Comics you have', opened ? opened.have.toLocaleString() : '—'], ['App version', '2026-12-22 13:06']];
     d.querySelector('.set-list').innerHTML = rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
   };
   open.hidden = false;
@@ -182,7 +188,7 @@ function settings() {
 function openVault() {
   const count = document.getElementById('count');
   MCVault.collection(t => { count.textContent = t; }).then(({ data, version, offline }) => {
-    start(data.books, data.words);
+    start(data.books.concat(data.keys || []), data.words);
     if (offline) count.insertAdjacentHTML('beforeend', ' <span class="vault-note">(offline: your saved copy)</span>');
     opened = { version, made: data.made, offline: !!offline, have: data.books.filter(b => !b.m).length };
   }).catch(e => {
@@ -239,8 +245,9 @@ function card(b) {
     : '<div class="m">No value yet</div>';
   const buy = ebay(b.t);
   const read = (b.rd || []).map((e, k) => `<button type="button" class="read" data-read="${b.i}" data-ed="${k}">${e.l ? `Read in ${e.l}` : 'Read'} · ${e.p.length} pages</button>`).join('');
-  d.innerHTML = `${img}<div class="t"></div><div class="m"></div>${g}${v}${read}${buy ? `<div class="links">${priceLink(b)}<a class="buy" href="${esc(buy)}" target="_blank" rel="noopener">Find on eBay ↗</a></div>` : ''}`;
+  d.innerHTML = `${img}<div class="t"></div><div class="m"></div>${b.k ? '<div class="kn"></div>' : ''}${g}${v}${read}${buy ? `<div class="links">${priceLink(b)}<a class="buy" href="${esc(buy)}" target="_blank" rel="noopener">Find on eBay ↗</a></div>` : ''}`;
   d.querySelector('.t').textContent = b.t;
+  if (b.k) d.querySelector('.kn').textContent = b.k;
   d.querySelector('.m').textContent = [b.y, b.p, b.c, b.own ? `Book ID #${b.id}` : b.img ? 'catalog scan' : ''].filter(Boolean).join(' · ') + (b.a ? ` (${short(b.a)})` : '');
   return d;
 }
@@ -250,7 +257,7 @@ const cards = new Map();
 const cardOf = b => cards.get(b) || (cards.set(b, card(b)), cards.get(b));
 let shown = [], at = -1, mode = 'have';      // the list on screen, which of it the viewer shows, and Have / Missing / All
 const viewOf = b => b.page ? pageView(b) : ({ src: large(b), alt: b.own ? `${b.t}, Book ID #${b.id}` : `${b.t}, catalog scan`,
-                      cap: b.own ? `${b.t} · Book ID #${b.id}` : `${b.t} · missing · catalog scan`, buy: ebay(b.t), price: prices(b) });
+                      cap: (b.own ? `${b.t} · Book ID #${b.id}` : `${b.t} · missing · catalog scan`) + (b.k ? ` · Key: ${b.k}` : ''), buy: ebay(b.t), price: prices(b) });
 const onDraw = () => { if (shown[at].page) turnTo(at); };
 // The cover viewer (shared by the list and the scan). A page defines shown (the covers), viewOf(cover) ->
 // {src, alt, cap} and onDraw(), and opens it with openView(cover). Tapping a cover opens it here. It closes with the ✕, a tap on it, Esc, or Back (which closes it rather than
@@ -467,7 +474,12 @@ const low = b => b.own && floor != null && gradeOf(b) != null && gradeOf(b) < fl
 const firstGood = b => byIssue.get(b.iid).filter(good).sort((x, y) => (gradeOf(y) ?? -1) - (gradeOf(x) ?? -1) || x.id - y.id)[0] === b;
 // The copies of b's issue the current view counts: in Have those at the minimum grade, in Missing those below it.
 const copiesIn = b => { const g = byIssue.get(b.iid) || [b]; return mode === 'have' ? g.filter(good).length : mode === 'missing' ? g.filter(low).length : g.length; };
+// Keys: key issues only, those I have and, in Missing, those I lack of every series I have a copy in (a key issue
+// outside the runs I collect, "ko", is shown under Keys alone).
+let keysOnly = false;
+const inKeys = b => keysOnly ? !!b.k : !b.ko;
 const inMode = b => {
+  if (!inKeys(b)) return false;
   if (!b.own) return mode !== 'have';
   if (mode === 'have') return good(b) && (!onePer || firstGood(b));
   if (mode === 'missing') return low(b) && b.best && !byIssue.get(b.iid).some(good);
@@ -478,6 +490,7 @@ const inMode = b => {
 // comics (Four Color) is listed twice: its Disney issues, and all. On the iPhone it opens the picker wheel.
 const sel = document.getElementById('s');
 const MENU_MIN = 5;                 // series with fewer in the view are left out of the menu (the search still finds them)
+const TOP_N = 10;                   // the series with the most in the view, listed first
 function menu() {
   const keep = sel.value, names = new Map();
   for (const b of BOOKS) if (inMode(b)) for (const x of b.s) {
@@ -490,16 +503,25 @@ function menu() {
   for (const a of ALWAYS) { const k = norm(a).trim(); if (!names.has(k)) names.set(k, { name: a, n: 0, disney: 0, pubs: new Map() }); }
   sel.replaceChildren(new Option('All series', ''));
   if (BOOKS.some(b => b.rd)) sel.append(new Option(`Books to read (${BOOKS.filter(b => b.rd && inMode(b)).length})`, '|read'));
-  for (const [k, e] of [...names].sort((a, b) => a[1].name.localeCompare(b[1].name))) {
-    if (e.n < MENU_MIN && !keep.startsWith(k) && !always.has(k)) continue;
-    if (e.disney && e.disney < e.n) {
-      sel.append(new Option(`${e.name}, Disney (${e.disney})`, k + '|disney'));
-      sel.append(new Option(`${e.name}, all (${e.n})`, k));
-    } else sel.append(new Option(`${e.name} (${e.n})`, k));
-    // A series several publishers carried (Uncle Scrooge: Dell, Gold Key, Whitman, Gladstone, ...): one entry each, by date.
-    if (e.pubs.size > 1)
-      for (const [pk, pe] of [...e.pubs].sort((a, b) => a[1].from.localeCompare(b[1].from)))
-        sel.append(new Option(`${e.name} · ${pe.name.replace(/,? Inc\.?$/, '')}${pe.from <= pe.to ? `, ${pe.from}${pe.to !== pe.from ? '–' + pe.to : ''}` : ''} (${pe.n})`, `${k}|pub:${pk}`));
+  // The ten series with the most in the view first, then the rest by name (each once). Keys lists every series
+  // with a key, however few.
+  const min = keysOnly ? 1 : MENU_MIN;
+  const listed = [...names].filter(([k, e]) => e.n >= min || keep.startsWith(k) || (always.has(k) && !keysOnly));
+  const top = listed.filter(([, e]) => e.n).sort((a, b) => b[1].n - a[1].n || a[1].name.localeCompare(b[1].name)).slice(0, TOP_N);
+  const rest = listed.filter(x => !top.includes(x)).sort((a, b) => a[1].name.localeCompare(b[1].name));
+  for (const [label, group] of [[`Top ${top.length}`, top], ['All the rest, A–Z', rest]]) {
+    if (!group.length) continue;
+    const og = document.createElement('optgroup'); og.label = label; sel.append(og);
+    for (const [k, e] of group) {
+      if (e.disney && e.disney < e.n) {
+        og.append(new Option(`${e.name}, Disney (${e.disney})`, k + '|disney'));
+        og.append(new Option(`${e.name}, all (${e.n})`, k));
+      } else og.append(new Option(`${e.name} (${e.n})`, k));
+      // A series several publishers carried (Uncle Scrooge: Dell, Gold Key, Whitman, Gladstone, ...): one entry each, by date.
+      if (e.pubs.size > 1)
+        for (const [pk, pe] of [...e.pubs].sort((a, b) => a[1].from.localeCompare(b[1].from)))
+          og.append(new Option(`${e.name} · ${pe.name.replace(/,? Inc\.?$/, '')}${pe.from <= pe.to ? `, ${pe.from}${pe.to !== pe.from ? '–' + pe.to : ''}` : ''} (${pe.n})`, `${k}|pub:${pk}`));
+    }
   }
   if (keep && ![...sel.options].some(o => o.value === keep)) sel.append(new Option(`${keep.replace('|disney', ', Disney').replace('|pub:', ' · ')} (0)`, keep));
   sel.value = keep;
@@ -526,19 +548,9 @@ function show() {
   // Comics whose title holds every typed word come first ("scrooge": Uncle Scrooge before the issues he is only in).
   const inTitle = b => words.every(w => /^#?\d+$/.test(w) || b.titleWords.some(x => x.startsWith(w)));
   if (words.some(w => !/^#?\d+$/.test(w))) hits = hits.filter(inTitle).concat(hits.filter(b => !inTitle(b)));
-  shown = hits;
-  list.replaceChildren(...hits.map(b => {
-    const d = cardOf(b), g = d.querySelector('.g'), badge = d.querySelector('.copies');
-    if (badge) {                            // how many copies of the issue the view counts: Have's at its minimum grade
-      const n = copiesIn(b);
-      badge.hidden = n < 2; badge.textContent = `×${n} copies`;
-    }
-    if (b.own && b.g) {                     // the grade badge says when a copy is below Have's minimum
-      g.classList.toggle('low', low(b));
-      g.textContent = `${b.g.v} ${b.g.l}${b.g.o ? '' : ' · AI'}` + (low(b) ? ` · below ${floor.toFixed(1)}` : '');
-    }
-    return d;
-  }));
+  shown = inList = hits; drawn = 0;
+  list.replaceChildren(more);
+  drawMore();
   if (!hits.length) {
     // Nothing you have matches: say what the missing issues hold, one tap from showing them (and the reverse).
     const other = mode === 'have' ? 'missing' : mode === 'missing' ? 'have' : null;
@@ -552,7 +564,7 @@ function show() {
   const atFloor = floor == null ? '' : ` at ${floor.toFixed(1)} or better`, under = hits.filter(low).length;
   const ungraded = floor == null ? 0 : hits.filter(b => b.own && !b.g && !b.lr).length;
   // Out of the whole view before the grade and the search words: the series picked (or everything) in this mode.
-  const inSeriesPicked = b => (!pick || b.series.has(pick)) && fitsOnly(b);
+  const inSeriesPicked = b => inKeys(b) && (!pick || b.series.has(pick)) && fitsOnly(b);
   const total = mode === 'have' ? BOOKS.filter(b => b.own && (!onePer || b.best) && inSeriesPicked(b)).length
     : mode === 'missing' ? BOOKS.filter(b => (b.own ? b.best && !b.iid.startsWith('book/') : true) && inSeriesPicked(b)).length    // the issues, each once (an unfiled book is no issue)
     : BOOKS.filter(b => (b.own ? (!onePer || b.best) : true) && inSeriesPicked(b)).length;
@@ -564,16 +576,47 @@ function show() {
   const h = new URLSearchParams();
   if (mode !== 'have') h.set('m', mode);
   if (onePer) h.set('one', '1');
+  if (keysOnly) h.set('k', '1');
   if (floor != null) h.set('g', floor.toFixed(1));
   if (sel.value) h.set('s', sel.value);
   if (q.value.trim()) h.set('q', q.value.trim());
-  try { history.replaceState(history.state, '', h.toString() ? '#' + h : location.pathname); } catch (e) {}
+  clearTimeout(addressTimer);
+  addressTimer = setTimeout(() => { try { history.replaceState(history.state, '', h.toString() ? '#' + h : location.pathname); } catch (e) {} }, 400);
+}
+let addressTimer = 0;
+// The list is drawn a page of cards at a time, the next as it is scrolled near: putting every card of a few thousand
+// back on each keystroke took most of a keystroke's time, and the letters typed waited for it.
+const PAGE = 60;
+let inList = [], drawn = 0;
+const more = document.createElement('div');
+function prepared(b) {
+  const d = cardOf(b), g = d.querySelector('.g'), badge = d.querySelector('.copies');
+  if (badge) {                            // how many copies of the issue the view counts: Have's at its minimum grade
+    const n = copiesIn(b);
+    badge.hidden = n < 2; badge.textContent = `×${n} copies`;
+  }
+  if (b.own && b.g) {                     // the grade badge says when a copy is below Have's minimum
+    g.classList.toggle('low', low(b));
+    g.textContent = `${b.g.v} ${b.g.l}${b.g.o ? '' : ' · AI'}` + (low(b) ? ` · below ${floor.toFixed(1)}` : '');
+  }
+  return d;
+}
+const near = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) drawMore(); }, { rootMargin: '0px 0px 1500px 0px' });
+function drawMore() {
+  if (drawn >= inList.length) return;
+  more.before(...inList.slice(drawn, drawn + PAGE).map(prepared));
+  drawn = Math.min(inList.length, drawn + PAGE);
+  near.unobserve(more); near.observe(more);       // still near the screen: observing it again asks again
 }
 const h = new URLSearchParams(location.hash.slice(1));
 const oneBtn = document.getElementById('one');
 function setOne(v) { onePer = v; oneBtn.setAttribute('aria-pressed', v ? 'true' : 'false'); document.body.classList.toggle('best-only', v); menu(); }
 oneBtn.addEventListener('click', () => { setOne(!onePer); show(); });
 if (h.get('one') === '1') setOne(true);
+const keysBtn = document.getElementById('keys');
+function setKeys(v) { keysOnly = v; keysBtn.setAttribute('aria-pressed', v ? 'true' : 'false'); menu(); }
+keysBtn.addEventListener('click', () => { setKeys(!keysOnly); show(); });
+if (h.get('k') === '1') setKeys(true);
 // The minimum grade: its own menu, for Have and Missing alike (a copy below it is not had: Have leaves it out,
 // Missing shows its issue).
 const gpick = document.getElementById('gpick');
@@ -586,14 +629,16 @@ function setFloor(g) {
 }
 gpick.addEventListener('change', () => { setFloor(gpick.value === '' ? null : +gpick.value); show(); });
 setFloor(h.has('g') && !isNaN(+h.get('g')) ? +h.get('g') : null);
-if (h.has('s') || h.has('q') || h.has('m') || h.has('g') || h.has('one')) {
+if (h.has('s') || h.has('q') || h.has('m') || h.has('g') || h.has('one') || h.has('k')) {
   setMode(['missing', 'all'].includes(h.get('m')) ? h.get('m') : 'have');
   // A link to a series the menu does not list opens it as that series typed in quotes.
   const s = h.get('s') || '';
   if (s && ![...sel.options].some(o => o.value === s)) q.value = `"${s.split('|')[0]}" ${h.get('q') || ''}`.trim();
   else { sel.value = s; q.value = h.get('q') || ''; }
 } else { setMode('have'); q.value = decodeURIComponent(location.hash.slice(1)); }     // older links: the hash was the search
-q.addEventListener('input', show);
+// The list follows the search once the letter typed is on screen: keys typed quickly are one redraw, never a queue.
+let typed = 0;
+q.addEventListener('input', () => { if (!typed) typed = requestAnimationFrame(() => setTimeout(() => { typed = 0; show(); })); });
 sel.addEventListener('change', show);
 document.getElementById('s-all').addEventListener('click', () => { sel.value = ''; show(); scrollTo(0, 0); });      // one tap back to every series
 for (const x of modeButtons) x.addEventListener('click', () => { setMode(x.dataset.mode); show(); });

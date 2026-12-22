@@ -133,8 +133,8 @@ body.scanning .pick { visibility: hidden; } body.scanning .status { font-size: 1
 </div>
 <div class="sheet" id="sheet" hidden role="dialog" aria-label="Scan result"></div>
 <div class="view" id="view" hidden role="dialog" aria-modal="true" aria-label="Cover"><button class="x" id="view-x" type="button" aria-label="Close">✕</button><img id="view-img" alt=""><div class="cap" id="view-cap"></div><div class="links"><a class="buy" id="view-price" target="_blank" rel="noopener" hidden></a><a class="buy" id="view-buy" target="_blank" rel="noopener">Find on eBay ↗</a></div></div>
-<script src="vault.js?v=20261220122001"></script>
-<script src="scan/aim.js?v=20261220122001"></script>
+<script src="vault.js?v=20261222130649"></script>
+<script src="scan/aim.js?v=20261222130649"></script>
 <script>
 // Scan a comic: the phone names the issue from the camera, on its own (no server). The two models (DINOv2-small
 // and SigLIP-base's vision tower, the builds studies/phone_onnx.py measured) come from Hugging Face once and are kept
@@ -143,7 +143,7 @@ const $ = id => document.getElementById(id), status = t => { $('status').textCon
 let DATA, VEC, rows;
 // A worker (scan/worker.js) that answers ask(op, {...}, what it may take over): the page itself never does the heavy work.
 function helper() {
-  const w = new Worker('scan/worker.js?v=20261220122001'), waiting = new Map(); let next = 0;
+  const w = new Worker('scan/worker.js?v=20261222130649'), waiting = new Map(); let next = 0;
   w.onmessage = e => { const p = waiting.get(e.data.id); waiting.delete(e.data.id); if (p) e.data.error ? p[1](new Error(e.data.error)) : p[0](e.data.ok); };
   w.onerror = e => { for (const p of waiting.values()) p[1](new Error(e.message || 'the worker stopped')); waiting.clear(); };
   return (op, more = {}, take = []) => new Promise((ok, bad) => { const id = next++; waiting.set(id, [ok, bad]); w.postMessage({ id, op, ...more }, take); });
