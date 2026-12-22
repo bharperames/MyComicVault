@@ -15,6 +15,7 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: #000; color: #fff; font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; -webkit-text-size-adjust: 100%; }
 .cam { position: fixed; inset: 0; }
+body { touch-action: manipulation; }      /* a tap on the camera scans at once, never held for a double tap */
 video { width: 100%; height: 100%; object-fit: cover; display: block; background: #000; }
 /* The guide box: what is scanned. Everything outside it is dimmed. */
 .box { position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%); width: min(74vw, 58vh * 0.68); aspect-ratio: 0.68;
@@ -133,8 +134,8 @@ body.scanning .pick { visibility: hidden; } body.scanning .status { font-size: 1
 </div>
 <div class="sheet" id="sheet" hidden role="dialog" aria-label="Scan result"></div>
 <div class="view" id="view" hidden role="dialog" aria-modal="true" aria-label="Cover"><button class="x" id="view-x" type="button" aria-label="Close">✕</button><img id="view-img" alt=""><div class="cap" id="view-cap"></div><div class="links"><a class="buy" id="view-price" target="_blank" rel="noopener" hidden></a><a class="buy" id="view-buy" target="_blank" rel="noopener">Find on eBay ↗</a></div></div>
-<script src="vault.js?v=20261222130649"></script>
-<script src="scan/aim.js?v=20261222130649"></script>
+<script src="vault.js?v=20261222131317"></script>
+<script src="scan/aim.js?v=20261222131317"></script>
 <script>
 // Scan a comic: the phone names the issue from the camera, on its own (no server). The two models (DINOv2-small
 // and SigLIP-base's vision tower, the builds studies/phone_onnx.py measured) come from Hugging Face once and are kept
@@ -143,7 +144,7 @@ const $ = id => document.getElementById(id), status = t => { $('status').textCon
 let DATA, VEC, rows;
 // A worker (scan/worker.js) that answers ask(op, {...}, what it may take over): the page itself never does the heavy work.
 function helper() {
-  const w = new Worker('scan/worker.js?v=20261222130649'), waiting = new Map(); let next = 0;
+  const w = new Worker('scan/worker.js?v=20261222131317'), waiting = new Map(); let next = 0;
   w.onmessage = e => { const p = waiting.get(e.data.id); waiting.delete(e.data.id); if (p) e.data.error ? p[1](new Error(e.data.error)) : p[0](e.data.ok); };
   w.onerror = e => { for (const p of waiting.values()) p[1](new Error(e.message || 'the worker stopped')); waiting.clear(); };
   return (op, more = {}, take = []) => new Promise((ok, bad) => { const id = next++; waiting.set(id, [ok, bad]); w.postMessage({ id, op, ...more }, take); });
@@ -355,7 +356,7 @@ async function scanFrom(src, box, flatP) {
 // owner's photos: never ready for a cover that ran past the box, was off center or had no edges in view; ready for 75%
 // of covers that fit, at each look). Ready holds through one look that misses. It only advises: Scan always works.
 const SAY = { none: 'Fit the whole cover inside the box', closer: 'Move closer', back: 'Move back: the cover runs past the box',
-              center: 'Center the cover in the box', ready: 'Whole cover in view: tap Scan' };
+              center: 'Center the cover in the box', ready: 'Whole cover in view: tap anywhere' };
 let aimed = 'none', missed = 0;
 function say(state) {
   if (state !== 'ready' && aimed === 'ready' && !busy && ++missed < 2) return;
@@ -573,6 +574,13 @@ $('shoot').addEventListener('click', () => {
   early = null;
   if (e) scanFrom(take(e.still, e.still.width, e.still.height, fit === 'contain'), e.box, e.flat);       // its edges found while aiming
   else scanFrom(take(v, v.videoWidth, v.videoHeight, fit === 'contain'), boxInVideo());
+});
+// A tap anywhere on the camera scans, as the Scan button does: the thumb of the hand holding the phone reaches the
+// middle of the screen, not the button at its foot. Not a tap on a control, the result sheet or the cover viewer, and
+// not while a result is shown (Scan another, or a swipe down, goes back to the camera).
+addEventListener('click', e => {
+  if (e.target.closest('a, button, label, input, .sheet, .view') || !$('sheet').hidden || !$('view').hidden) return;
+  $('shoot').click();           // nothing while it is disabled (getting ready, or scanning)
 });
 $('file').addEventListener('change', async e => {
   const f = e.target.files[0]; if (!f) return;

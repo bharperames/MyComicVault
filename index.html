@@ -128,12 +128,12 @@ footer { text-align: center; font-size: 14px; color: var(--note); padding: 0 16p
 </header>
 <main id="list"></main>
 <div class="view" id="view" hidden role="dialog" aria-modal="true" aria-label="Cover"><button class="x" id="view-x" type="button" aria-label="Close">✕</button><img id="view-img" alt=""><div class="cap" id="view-cap"></div><div class="links"><a class="buy" id="view-price" target="_blank" rel="noopener" hidden></a><a class="buy" id="view-buy" target="_blank" rel="noopener">Find on eBay ↗</a></div></div>
-<footer>Pick a series in the menu for just that series (or type it in quotes: <b>"uncle scrooge"</b>). Missing: the issues you lack in the series you collect, by the catalog's scan. <span class="snap">Snapshot of the collection, December 22, 2026.</span> Values are each issue's low / mid / high grade: Key Collector's estimate, else the median of copies sold in that grade range (eBay and Heritage, via PriceCharting); grades marked AI are estimates from photos. The grade menu counts only copies at that grade or better as had, in Have and in Missing alike.<span class="ver">Version 2026-12-22 13:06</span></footer>
-<script src="vault.js?v=20261222130649"></script>
+<footer>Pick a series in the menu for just that series (or type it in quotes: <b>"uncle scrooge"</b>). Missing: the issues you lack in the series you collect, by the catalog's scan. <span class="snap">Snapshot of the collection, December 22, 2026.</span> Values are each issue's low / mid / high grade: Key Collector's estimate, else the median of copies sold in that grade range (eBay and Heritage, via PriceCharting); grades marked AI are estimates from photos. The grade menu counts only copies at that grade or better as had, in Have and in Missing alike.<span class="ver">Version 2026-12-22 13:13</span></footer>
+<script src="vault.js?v=20261222131317"></script>
 <script>
 // A Home Screen icon keeps its own saved copy of this page and may never ask for a new one. On opening, ask
 // for version.txt past every cache; when a newer snapshot is published, load it at an address no saved copy has.
-const VERSION = '20261222130649';
+const VERSION = '20261222131317';
 fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : VERSION).then(v => {
   v = v.trim();
   if (v && v > VERSION && new URLSearchParams(location.search).get('v') !== v) location.replace(`./?v=${v}${location.hash}`);
@@ -162,7 +162,7 @@ function settings() {
   const when = t => t ? new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : 'Not yet';
   const draw = () => {
     const rows = [['Collection updated', opened ? when(opened.made) : 'Not loaded'], ['Last synced on this phone', when(MCVault.synced())],
-      ['Comics you have', opened ? opened.have.toLocaleString() : '—'], ['App version', '2026-12-22 13:06']];
+      ['Comics you have', opened ? opened.have.toLocaleString() : '—'], ['App version', '2026-12-22 13:13']];
     d.querySelector('.set-list').innerHTML = rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
   };
   open.hidden = false;
