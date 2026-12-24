@@ -133,9 +133,9 @@ body.scanning .pick { visibility: hidden; } body.scanning .status { font-size: 1
   <button class="shoot" id="shoot" type="button" disabled>Scan</button>
 </div>
 <div class="sheet" id="sheet" hidden role="dialog" aria-label="Scan result"></div>
-<div class="view" id="view" hidden role="dialog" aria-modal="true" aria-label="Cover"><button class="x" id="view-x" type="button" aria-label="Close">✕</button><img id="view-img" alt=""><div class="cap" id="view-cap"></div><div class="links"><a class="buy" id="view-price" target="_blank" rel="noopener" hidden></a><a class="buy" id="view-buy" target="_blank" rel="noopener">Find on eBay ↗</a></div></div>
-<script src="vault.js?v=20261222141724"></script>
-<script src="scan/aim.js?v=20261222141724"></script>
+<div class="view" id="view" hidden role="dialog" aria-modal="true" aria-label="Cover"><button class="x" id="view-x" type="button" aria-label="Close">✕</button><img id="view-img" alt=""><div class="cap" id="view-cap"></div><div class="links"><a class="buy" id="view-price" target="_blank" rel="noopener" hidden></a><a class="buy" id="view-buy" target="_blank" rel="noopener">eBay ↗</a></div></div>
+<script src="vault.js?v=20261223222124"></script>
+<script src="scan/aim.js?v=20261223222124"></script>
 <script>
 // Scan a comic: the phone names the issue from the camera, on its own (no server). The two models (DINOv2-small
 // and SigLIP-base's vision tower, the builds studies/phone_onnx.py measured) come from Hugging Face once and are kept
@@ -144,7 +144,7 @@ const $ = id => document.getElementById(id), status = t => { $('status').textCon
 let DATA, VEC, rows;
 // A worker (scan/worker.js) that answers ask(op, {...}, what it may take over): the page itself never does the heavy work.
 function helper() {
-  const w = new Worker('scan/worker.js?v=20261222141724'), waiting = new Map(); let next = 0;
+  const w = new Worker('scan/worker.js?v=20261223222124'), waiting = new Map(); let next = 0;
   w.onmessage = e => { const p = waiting.get(e.data.id); waiting.delete(e.data.id); if (p) e.data.error ? p[1](new Error(e.data.error)) : p[0](e.data.ok); };
   w.onerror = e => { for (const p of waiting.values()) p[1](new Error(e.message || 'the worker stopped')); waiting.clear(); };
   return (op, more = {}, take = []) => new Promise((ok, bad) => { const id = next++; waiting.set(id, [ok, bad]); w.postMessage({ id, op, ...more }, take); });
@@ -249,7 +249,7 @@ function result({ order, tier }) {
     $('sheet').innerHTML = (none ? `<div class="nomatch"><div class="title">Not recognized</div>
       <p>This cover isn't one the scan knows: most likely a printing the catalog has no picture of. If the cover ran past the white box, step back until all of it is inside and scan again; or check the closest covers below.</p></div>
       <div class="alts-h">Closest covers (probably none of these)</div>` : `<div class="best">${pic(it, order[k])}<div><div class="kicker ${k ? '' : tier}">${k ? 'Picked' : KICK[tier]}</div>
-      <div class="title">${esc(it.t)}</div><div class="meta">${esc([it.y, it.p].filter(Boolean).join(' · '))}</div>${ownLine(it)}${valueLine(it)}<div class="links">${priceLink(it)}<a class="buy" href="${esc(ebay(it.t))}" target="_blank" rel="noopener">Find on eBay ↗</a></div></div></div>
+      <div class="title">${esc(it.t)}</div><div class="meta">${esc([it.y, it.p].filter(Boolean).join(' · '))}</div>${ownLine(it)}${valueLine(it)}<div class="links">${priceLink(it)}<a class="buy" href="${esc(ebay(it.t))}" target="_blank" rel="noopener">eBay ↗</a></div></div></div>
       <div class="alts-h">Not it? Other likely issues</div>`) + `<div class="alts">${alts.map(([i, a]) =>
         `<div class="alt">${pic(a, i)}<button class="pickit" type="button" data-k="${order.indexOf(i)}"><b>${esc(a.t)}</b><span>${a.own ? 'have ' + a.own : a.miss ? 'missing' : "don't have"}</span></button></div>`).join('')}</div>
       <button class="again" id="again" type="button">Scan another</button>`;
@@ -432,7 +432,7 @@ function ebay(t, sold) {
 function prices(it) {
   if (it.pc) return { href: 'https://www.pricecharting.com/game/' + it.pc, label: 'Prices ↗' };
   const sold = ebay(it.t, true);
-  return sold ? { href: sold, label: 'Sold on eBay ↗' } : null;
+  return sold ? { href: sold, label: 'Prices ↗' } : null;
 }
 const priceLink = it => { const p = prices(it); return p ? `<a class="buy" href="${esc(p.href)}" target="_blank" rel="noopener">${p.label}</a>` : ''; };
 function draw() {
@@ -441,7 +441,7 @@ function draw() {
   if (v.src) vimg.src = v.src; else vimg.removeAttribute('src');      // a book's page still on its way
   vimg.alt = v.alt;
   vcap.textContent = v.cap + (shown.length > 1 ? ` · ${at + 1} of ${shown.length}` : '');
-  vbuy.hidden = !v.buy; if (v.buy) vbuy.href = v.buy; vbuy.textContent = v.link || 'Find on eBay ↗';
+  vbuy.hidden = !v.buy; if (v.buy) vbuy.href = v.buy; vbuy.textContent = v.link || 'eBay ↗';
   vprice.hidden = !v.price; if (v.price) { vprice.href = v.price.href; vprice.textContent = v.price.label; }
   for (const k of [at - 1, at + 1]) if (shown[k] && viewOf(shown[k]).src) new Image().src = viewOf(shown[k]).src;   // the neighbors, ready for a swipe
   onDraw();

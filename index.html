@@ -127,13 +127,13 @@ footer { text-align: center; font-size: 14px; color: var(--note); padding: 0 16p
   <div class="countrow"><div class="count" id="count" role="status"></div><button type="button" id="settings" hidden>Settings</button></div>
 </header>
 <main id="list"></main>
-<div class="view" id="view" hidden role="dialog" aria-modal="true" aria-label="Cover"><button class="x" id="view-x" type="button" aria-label="Close">✕</button><img id="view-img" alt=""><div class="cap" id="view-cap"></div><div class="links"><a class="buy" id="view-price" target="_blank" rel="noopener" hidden></a><a class="buy" id="view-buy" target="_blank" rel="noopener">Find on eBay ↗</a></div></div>
-<footer>Pick a series in the menu for just that series (or type it in quotes: <b>"uncle scrooge"</b>). Missing: the issues you lack in the series you collect, by the catalog's scan. <span class="snap">Snapshot of the collection, December 22, 2026.</span> Values are each issue's low / mid / high grade: Key Collector's estimate, else the median of copies sold in that grade range (eBay and Heritage, via PriceCharting); grades marked AI are estimates from photos. The grade menu counts only copies at that grade or better as had, in Have and in Missing alike.<span class="ver">Version 2026-12-22 14:17</span></footer>
-<script src="vault.js?v=20261222141724"></script>
+<div class="view" id="view" hidden role="dialog" aria-modal="true" aria-label="Cover"><button class="x" id="view-x" type="button" aria-label="Close">✕</button><img id="view-img" alt=""><div class="cap" id="view-cap"></div><div class="links"><a class="buy" id="view-price" target="_blank" rel="noopener" hidden></a><a class="buy" id="view-buy" target="_blank" rel="noopener">eBay ↗</a></div></div>
+<footer>Pick a series in the menu for just that series (or type it in quotes: <b>"uncle scrooge"</b>). Missing: the issues you lack in the series you collect, by the catalog's scan. <span class="snap">Snapshot of the collection, December 23, 2026.</span> Values are each issue's low / mid / high grade: Key Collector's estimate, else the median of copies sold in that grade range (eBay and Heritage, via PriceCharting); grades marked AI are estimates from photos. The grade menu counts only copies at that grade or better as had, in Have and in Missing alike.<span class="ver">Version 2026-12-23 22:21</span></footer>
+<script src="vault.js?v=20261223222124"></script>
 <script>
 // A Home Screen icon keeps its own saved copy of this page and may never ask for a new one. On opening, ask
 // for version.txt past every cache; when a newer snapshot is published, load it at an address no saved copy has.
-const VERSION = '20261222141724';
+const VERSION = '20261223222124';
 fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : VERSION).then(v => {
   v = v.trim();
   if (v && v > VERSION && new URLSearchParams(location.search).get('v') !== v) location.replace(`./?v=${v}${location.hash}`);
@@ -162,7 +162,7 @@ function settings() {
   const when = t => t ? new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : 'Not yet';
   const draw = () => {
     const rows = [['Collection updated', opened ? when(opened.made) : 'Not loaded'], ['Last synced on this phone', when(MCVault.synced())],
-      ['Comics you have', opened ? opened.have.toLocaleString() : '—'], ['App version', '2026-12-22 14:17']];
+      ['Comics you have', opened ? opened.have.toLocaleString() : '—'], ['App version', '2026-12-23 22:21']];
     d.querySelector('.set-list').innerHTML = rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
   };
   open.hidden = false;
@@ -245,7 +245,7 @@ function card(b) {
     : '<div class="m">No value yet</div>';
   const buy = ebay(b.t);
   const read = (b.rd || []).map((e, k) => `<button type="button" class="read" data-read="${b.i}" data-ed="${k}">${e.l ? `Read in ${e.l}` : 'Read'} · ${e.p.length} pages</button>`).join('');
-  d.innerHTML = `${img}<div class="t"></div><div class="m"></div>${b.k ? '<div class="kn"></div>' : ''}${g}${v}${read}${buy ? `<div class="links">${priceLink(b)}<a class="buy" href="${esc(buy)}" target="_blank" rel="noopener">Find on eBay ↗</a></div>` : ''}`;
+  d.innerHTML = `${img}<div class="t"></div><div class="m"></div>${b.k ? '<div class="kn"></div>' : ''}${g}${v}${read}${buy ? `<div class="links">${priceLink(b)}<a class="buy" href="${esc(buy)}" target="_blank" rel="noopener">eBay ↗</a></div>` : ''}`;
   d.querySelector('.t').textContent = b.t;
   if (b.k) d.querySelector('.kn').textContent = b.k;
   d.querySelector('.m').textContent = [b.y, b.p, b.c, b.own ? `Book ID #${b.id}` : b.img ? 'catalog scan' : ''].filter(Boolean).join(' · ') + (b.a ? ` (${short(b.a)})` : '');
@@ -276,7 +276,7 @@ function ebay(t, sold) {
 function prices(it) {
   if (it.pc) return { href: 'https://www.pricecharting.com/game/' + it.pc, label: 'Prices ↗' };
   const sold = ebay(it.t, true);
-  return sold ? { href: sold, label: 'Sold on eBay ↗' } : null;
+  return sold ? { href: sold, label: 'Prices ↗' } : null;
 }
 const priceLink = it => { const p = prices(it); return p ? `<a class="buy" href="${esc(p.href)}" target="_blank" rel="noopener">${p.label}</a>` : ''; };
 function draw() {
@@ -285,7 +285,7 @@ function draw() {
   if (v.src) vimg.src = v.src; else vimg.removeAttribute('src');      // a book's page still on its way
   vimg.alt = v.alt;
   vcap.textContent = v.cap + (shown.length > 1 ? ` · ${at + 1} of ${shown.length}` : '');
-  vbuy.hidden = !v.buy; if (v.buy) vbuy.href = v.buy; vbuy.textContent = v.link || 'Find on eBay ↗';
+  vbuy.hidden = !v.buy; if (v.buy) vbuy.href = v.buy; vbuy.textContent = v.link || 'eBay ↗';
   vprice.hidden = !v.price; if (v.price) { vprice.href = v.price.href; vprice.textContent = v.price.label; }
   for (const k of [at - 1, at + 1]) if (shown[k] && viewOf(shown[k]).src) new Image().src = viewOf(shown[k]).src;   // the neighbors, ready for a swipe
   onDraw();
